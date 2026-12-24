@@ -135,6 +135,92 @@
         "ownerId",
         "createdAt"
       ]
+    },
+    "NewsPost": {
+      "title": "Recent News & Event Post",
+      "description": "Admin-authored update, shared story, or upcoming event for Noah's Crew with optional photo.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "description": "Post type: update, story, or event",
+          "maxLength": 16,
+          "pattern": "^(update|story|event)$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Headline of the update, story, or event",
+          "maxLength": 140
+        },
+        "summary": {
+          "type": "string",
+          "description": "Brief summary shown on the Recent News card",
+          "maxLength": 320
+        },
+        "body": {
+          "type": "string",
+          "description": "Full text of the post or event details",
+          "maxLength": 6000
+        },
+        "eventDate": {
+          "type": "string",
+          "description": "Optional YYYY-MM-DD event or publish date",
+          "maxLength": 10,
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$"
+        },
+        "eventLocation": {
+          "type": "string",
+          "description": "Optional city or venue for upcoming events",
+          "maxLength": 120
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "description": "Optional client-resized JPEG/WebP base64 data URL",
+          "maxLength": 350000
+        },
+        "photoCaption": {
+          "type": "string",
+          "description": "Optional caption or alt text for the photo",
+          "maxLength": 180
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the post is publicly visible on the site"
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the Crew admin who created the post",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display author name",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when last updated"
+        }
+      },
+      "required": [
+        "category",
+        "title",
+        "summary",
+        "body",
+        "eventDate",
+        "eventLocation",
+        "photoDataUrl",
+        "photoCaption",
+        "published",
+        "authorId",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -145,6 +231,10 @@
     "/inquiries/{inquiryId}": {
       "schema": "Inquiry",
       "description": "Private community contact, volunteer, and partnership messages readable only by the sender and Noah's Crew admins."
+    },
+    "/news/{postId}": {
+      "schema": "NewsPost",
+      "description": "Noah's Crew news updates, shared stories, and upcoming events; publicly readable when published, authored and managed by verified admins."
     }
   }
 }

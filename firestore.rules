@@ -25,6 +25,21 @@ rules_version = '2';
 //    - ownerId: string (required, immutable, == request.auth.uid on create, size 1..128)
 //    - createdAt: timestamp (required, immutable, == request.time on create)
 //
+// 3. Collection /news/{postId}
+//    - category: string (required, enum: update|story|event)
+//    - title: string (required, size 3..140)
+//    - summary: string (required, size 5..320)
+//    - body: string (required, size 10..6000)
+//    - eventDate: string (required, '' or YYYY-MM-DD, size <= 10)
+//    - eventLocation: string (required, size <= 120)
+//    - photoDataUrl: string (required, '' or resized jpeg/webp data URL, size <= 350000)
+//    - photoCaption: string (required, size <= 180)
+//    - published: bool (required)
+//    - authorId: string (required, immutable, == request.auth.uid on create, size 1..128)
+//    - authorName: string (required, size 1..80)
+//    - createdAt: timestamp (required, immutable, == request.time on create)
+//    - updatedAt: timestamp (required, == request.time on create and update)
+//
 // Access Matrix:
 // - /sightings/{sightingId}:
 //   - get, list: public when status == 'approved'; owner (ownerId == request.auth.uid); or verified admin
@@ -36,6 +51,9 @@ rules_version = '2';
 //   - create: authenticated user (ownerId == request.auth.uid, status == 'new', createdAt == request.time)
 //   - update: verified admin only (mutable fields: status)
 //   - delete: verified admin, or owner (ownerId == request.auth.uid)
+// - /news/{postId}:
+//   - get, list: public when published == true; or verified admin (including drafts)
+//   - create, update, delete: verified admin only (authorId and createdAt immutable on update)
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -57,6 +75,12 @@ service cloud.firestore {
       return email is string
         && email.size() <= 160
         && (email == '' || email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$"));
+    }
+
+    function isValidOptionalDate(dateStr) {
+      return dateStr is string
+        && dateStr.size() <= 10
+        && (dateStr == '' || dateStr.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"));
     }
 
     function isValidPhotoDataUrl(photo) {
@@ -96,9 +120,7 @@ service cloud.firestore {
           'reviewedAt'
         ])
         && data.signType in ['whale', 'teddy_bear', 'cardinal', 'rainbow', 'fox']
-        && data.sightingDate is string
-        && data.sightingDate.size() <= 10
-        && (data.sightingDate == '' || data.sightingDate.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+        && isValidOptionalDate(data.sightingDate)
         && data.locationLabel is string
         && data.locationLabel.size() >= 2
         && data.locationLabel.size() <= 120
@@ -156,6 +178,64 @@ service cloud.firestore {
         && data.ownerId.size() >= 1
         && data.ownerId.size() <= 128
         && data.createdAt is timestamp;
+    }
+
+    function isValidNewsPost(data) {
+      return data.keys().hasAll([
+          'category',
+          'title',
+          'summary',
+          'body',
+          'eventDate',
+          'eventLocation',
+          'photoDataUrl',
+          'photoCaption',
+          'published',
+          'authorId',
+          'authorName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'category',
+          'title',
+          'summary',
+          'body',
+          'eventDate',
+          'eventLocation',
+          'photoDataUrl',
+          'photoCaption',
+          'published',
+          'authorId',
+          'authorName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.category in ['update', 'story', 'event']
+        && data.title is string
+        && data.title.size() >= 3
+        && data.title.size() <= 140
+        && data.summary is string
+        && data.summary.size() >= 5
+        && data.summary.size() <= 320
+        && data.body is string
+        && data.body.size() >= 10
+        && data.body.size() <= 6000
+        && isValidOptionalDate(data.eventDate)
+        && data.eventLocation is string
+        && data.eventLocation.size() <= 120
+        && isValidPhotoDataUrl(data.photoDataUrl)
+        && data.photoCaption is string
+        && data.photoCaption.size() <= 180
+        && data.published is bool
+        && data.authorId is string
+        && data.authorId.size() >= 1
+        && data.authorId.size() <= 128
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     match /sightings/{sightingId} {
@@ -218,6 +298,23 @@ service cloud.firestore {
 
       allow delete: if isAdmin()
         || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
+    }
+
+    match /news/{postId} {
+      allow get, list: if resource.data.published == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidNewsPost(request.resource.data)
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidNewsPost(request.resource.data)
+        && areImmutableFieldsUnchanged(['authorId', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isAdmin();
     }
   }
 }

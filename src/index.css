@@ -1468,8 +1468,246 @@ textarea:focus {
   font-weight: 600;
 }
 
+/* Watercolor Cardinal Icon */
+.cardinal-sign-img {
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  mix-blend-mode: multiply;
+  flex-shrink: 0;
+}
+
+.custom-map-pin .cardinal-sign-img {
+  mix-blend-mode: normal;
+}
+
+/* Recent News & Events Section */
+.news-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.news-heading-copy {
+  max-width: 680px;
+}
+
+.news-heading-copy .lead {
+  margin-bottom: 0;
+}
+
+.news-filter-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+}
+
+.news-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.news-card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.news-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+.news-card-media {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--pale);
+}
+
+.news-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.news-card-banner {
+  height: 92px;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  border-bottom: 1px solid rgba(21, 67, 99, 0.06);
+}
+
+.news-banner-mark {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.news-card-body {
+  padding: 22px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.news-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.news-category-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.news-date {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.news-card-body h3 {
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  line-height: 1.18;
+  color: var(--navy);
+  margin: 0 0 8px;
+}
+
+.news-location {
+  font-size: 0.84rem;
+  color: #36546b;
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+
+.news-summary {
+  color: var(--muted);
+  font-size: 0.93rem;
+  margin: 0 0 12px;
+  flex: 1;
+}
+
+.news-empty-card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: clamp(28px, 4vw, 48px);
+  text-align: center;
+  max-width: 740px;
+  margin: 0 auto;
+  box-shadow: var(--shadow-sm);
+}
+
+.news-empty-icon {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: var(--pale);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-size: 1.9rem;
+}
+
+.news-empty-card h3 {
+  font-family: var(--font-serif);
+  font-size: 1.85rem;
+  color: var(--navy);
+  margin: 0 0 10px;
+}
+
+.news-empty-card p {
+  color: var(--muted);
+  max-width: 560px;
+  margin: 0 auto 22px;
+}
+
+.news-empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.news-modal-location {
+  font-size: 0.9rem;
+  color: var(--navy);
+  margin-bottom: 14px;
+}
+
+.news-modal-figure {
+  margin: 0 0 18px;
+}
+
+.news-modal-content p {
+  color: #30495b;
+  line-height: 1.72;
+  margin-bottom: 14px;
+}
+
+/* Admin News Composer in Drawer */
+.news-composer {
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--pale);
+  border: 1px solid var(--line);
+}
+
+.news-composer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.news-composer-head h4 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 1rem;
+}
+
+.composer-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.composer-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
+  .news-grid {
+    grid-template-columns: 1fr 1fr;
+  }
   nav {
     display: none;
     position: absolute;
@@ -1542,6 +1780,8 @@ textarea:focus {
 
   .split-feature,
   .three,
+  .news-grid,
+  .composer-row,
   .footer-grid,
   .form-grid {
     grid-template-columns: 1fr;

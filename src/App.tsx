@@ -7,6 +7,7 @@ import {
   SIGNS_LIST,
   SUPPORT_GUIDES,
   type AwarenessTopic,
+  type NewsPost,
   type Sighting,
   type SignType,
   type SupportGuide,
@@ -14,18 +15,21 @@ import {
 import { SignIcon } from './components/SignIcon';
 import { SignsMap } from './components/SignsMap';
 import { ShareSignForm } from './components/ShareSignForm';
-import { ModerationDrawer } from './components/ModerationDrawer';
+import { ModerationDrawer, type AdminTab } from './components/ModerationDrawer';
+import { RecentNewsSection } from './components/RecentNewsSection';
 import { ContactSection } from './components/ContactSection';
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<AdminTab>('pending');
   const [storyModalOpen, setStoryModalOpen] = useState(false);
   const [activeGuide, setActiveGuide] = useState<SupportGuide | null>(null);
   const [activeTopic, setActiveTopic] = useState<AwarenessTopic>(AWARENESS_TOPICS[0]);
 
   const [approvedSightings, setApprovedSightings] = useState<Sighting[]>([]);
+  const [publishedNews, setPublishedNews] = useState<NewsPost[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
   const [activeFilter, setActiveFilter] = useState<SignType | 'all'>('all');
   const [draftCoords, setDraftCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -33,6 +37,11 @@ export default function App() {
   const [copiedShare, setCopiedShare] = useState(false);
 
   const isAdmin = isAdminUser(user);
+
+  const openPortal = (tab: AdminTab = 'pending') => {
+    setDrawerTab(tab);
+    setDrawerOpen(true);
+  };
 
   // Track Firebase Auth state
   useEffect(() => {
@@ -64,6 +73,36 @@ export default function App() {
       (err) => {
         try {
           handleFirestoreError(err, OperationType.LIST, 'sightings');
+        } catch {
+          // logged via handleFirestoreError
+        }
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  // Publicly published recent news & events stream (matches firestore.rules where published == true)
+  useEffect(() => {
+    const newsQ = query(
+      collection(db, 'news'),
+      where('published', '==', true)
+    );
+    const unsub = onSnapshot(
+      newsQ,
+      (snap) => {
+        const rows: NewsPost[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<NewsPost, 'id'>),
+        }));
+        rows.sort(
+          (a, b) =>
+            (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)
+        );
+        setPublishedNews(rows);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'news');
         } catch {
           // logged via handleFirestoreError
         }
@@ -162,6 +201,9 @@ export default function App() {
             <a href="#story" onClick={() => setMenuOpen(false)}>
               Noah’s Story
             </a>
+            <a href="#news" onClick={() => setMenuOpen(false)}>
+              Recent News
+            </a>
             <a href="#support" onClick={() => setMenuOpen(false)}>
               Support
             </a>
@@ -176,7 +218,7 @@ export default function App() {
               className="nav-account-mobile"
               onClick={() => {
                 setMenuOpen(false);
-                setDrawerOpen(true);
+                openPortal('pending');
               }}
             >
               {isAdmin
@@ -191,7 +233,7 @@ export default function App() {
             <button
               type="button"
               className="btn secondary small nav-portal-btn"
-              onClick={() => setDrawerOpen(true)}
+              onClick={() => openPortal('pending')}
               id="open-portal-btn"
             >
               {isAdmin ? (
@@ -364,6 +406,12 @@ export default function App() {
             </figure>
           </div>
         </section>
+
+        <RecentNewsSection
+          posts={publishedNews}
+          isAdmin={isAdmin}
+          onOpenNewsComposer={() => openPortal('news')}
+        />
 
         <section id="support" className="section section-soft">
           <div className="container">
@@ -543,6 +591,7 @@ export default function App() {
               <h4>Explore</h4>
               <a href="#mission">Our Mission</a>
               <a href="#story">Noah’s Story</a>
+              <a href="#news">Recent News &amp; Events</a>
               <a href="#signs">Signs of Noah</a>
               <a href="#support">Support &amp; Resources</a>
             </div>
@@ -585,6 +634,7 @@ export default function App() {
       <ModerationDrawer
         open={drawerOpen}
         user={user}
+        initialTab={drawerTab}
         onClose={() => setDrawerOpen(false)}
       />
 

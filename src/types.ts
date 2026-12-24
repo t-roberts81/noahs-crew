@@ -33,6 +33,46 @@ export interface Inquiry {
   createdAt?: Timestamp | null;
 }
 
+export type NewsCategory = 'update' | 'story' | 'event';
+
+export interface NewsPost {
+  id: string;
+  category: NewsCategory;
+  title: string;
+  summary: string;
+  body: string;
+  eventDate: string;
+  eventLocation: string;
+  photoDataUrl: string;
+  photoCaption: string;
+  published: boolean;
+  authorId: string;
+  authorName: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export const NEWS_CATEGORY_META: Record<
+  NewsCategory,
+  { label: string; accent: string; bgTint: string }
+> = {
+  update: {
+    label: 'Update',
+    accent: '#154363',
+    bgTint: '#e3f0f8',
+  },
+  story: {
+    label: 'Shared Story',
+    accent: '#8c5332',
+    bgTint: '#f8ece4',
+  },
+  event: {
+    label: 'Upcoming Event',
+    accent: '#245c3c',
+    bgTint: '#e7f4ec',
+  },
+};
+
 export interface SignMeta {
   id: SignType;
   label: string;

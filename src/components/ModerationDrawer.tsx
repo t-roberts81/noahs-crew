@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -19,31 +20,70 @@ import {
   signInWithGoogle,
   signOutUser,
 } from '../firebase';
-import { SIGN_BY_ID, type Inquiry, type Sighting, type SightingStatus } from '../types';
+import {
+  NEWS_CATEGORY_META,
+  SIGN_BY_ID,
+  type Inquiry,
+  type NewsCategory,
+  type NewsPost,
+  type Sighting,
+  type SightingStatus,
+} from '../types';
 import { SignIcon } from './SignIcon';
+import { resizeImageToDataUrl } from '../utils/imageResize';
+
+export type AdminTab = 'pending' | 'approved' | 'news' | 'inquiries';
 
 interface ModerationDrawerProps {
   open: boolean;
   user: User | null;
+  initialTab?: AdminTab;
   onClose: () => void;
 }
 
-type AdminTab = 'pending' | 'approved' | 'inquiries';
-
-export function ModerationDrawer({ open, user, onClose }: ModerationDrawerProps) {
+export function ModerationDrawer({
+  open,
+  user,
+  initialTab = 'pending',
+  onClose,
+}: ModerationDrawerProps) {
   const isAdmin = isAdminUser(user);
-  const [activeTab, setActiveTab] = useState<AdminTab>('pending');
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [allSightings, setAllSightings] = useState<Sighting[]>([]);
   const [mySightings, setMySightings] = useState<Sighting[]>([]);
+  const [newsPosts, setNewsPosts] = useState<NewsPost[]>([]);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [needsStandaloneTab, setNeedsStandaloneTab] = useState(false);
 
+  // Admin News composer state
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [newsCategory, setNewsCategory] = useState<NewsCategory>('update');
+  const [newsTitle, setNewsTitle] = useState('');
+  const [newsDate, setNewsDate] = useState('');
+  const [newsLocation, setNewsLocation] = useState('');
+  const [newsSummary, setNewsSummary] = useState('');
+  const [newsBody, setNewsBody] = useState('');
+  const [newsPhotoUrl, setNewsPhotoUrl] = useState('');
+  const [newsPhotoCaption, setNewsPhotoCaption] = useState('');
+  const [newsPublished, setNewsPublished] = useState(true);
+  const [newsSaving, setNewsSaving] = useState(false);
+  const [newsFeedback, setNewsFeedback] = useState<string | null>(null);
+  const [newsError, setNewsError] = useState<string | null>(null);
+  const newsPhotoRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setActiveTab(initialTab);
+    }
+  }, [open, initialTab]);
+
   useEffect(() => {
     if (!open || !user) {
       setAllSightings([]);
       setMySightings([]);
+      setNewsPosts([]);
       setInquiries([]);
       return;
     }
@@ -73,6 +113,29 @@ export function ModerationDrawer({ open, user, onClose }: ModerationDrawerProps)
         }
       );
       unsubscribers.push(unsubSightings);
+
+      const unsubNews = onSnapshot(
+        collection(db, 'news'),
+        (snap) => {
+          const rows: NewsPost[] = snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<NewsPost, 'id'>),
+          }));
+          rows.sort(
+            (a, b) =>
+              (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)
+          );
+          setNewsPosts(rows);
+        },
+        (err) => {
+          try {
+            handleFirestoreError(err, OperationType.LIST, 'news');
+          } catch {
+            // logged via handleFirestoreError
+          }
+        }
+      );
+      unsubscribers.push(unsubNews);
 
       const unsubInquiries = onSnapshot(
         collection(db, 'inquiries'),
@@ -158,6 +221,173 @@ export function ModerationDrawer({ open, user, onClose }: ModerationDrawerProps)
   }, [open, user, isAdmin]);
 
   if (!open) return null;
+
+  const resetNewsForm = () => {
+    setEditingPostId(null);
+    setNewsCategory('update');
+    setNewsTitle('');
+    setNewsDate('');
+    setNewsLocation('');
+    setNewsSummary('');
+    setNewsBody('');
+    setNewsPhotoUrl('');
+    setNewsPhotoCaption('');
+    setNewsPublished(true);
+    setNewsError(null);
+    if (newsPhotoRef.current) newsPhotoRef.current.value = '';
+  };
+
+  const startEditPost = (post: NewsPost) => {
+    setEditingPostId(post.id);
+    setNewsCategory(post.category);
+    setNewsTitle(post.title);
+    setNewsDate(post.eventDate);
+    setNewsLocation(post.eventLocation);
+    setNewsSummary(post.summary);
+    setNewsBody(post.body);
+    setNewsPhotoUrl(post.photoDataUrl);
+    setNewsPhotoCaption(post.photoCaption);
+    setNewsPublished(post.published);
+    setNewsFeedback(null);
+    setNewsError(null);
+  };
+
+  const handleNewsPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setNewsError(null);
+    const file = e.target.files?.[0];
+    if (!file) {
+      setNewsPhotoUrl('');
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      setNewsError('Please select a valid image file (JPG, PNG, or WebP).');
+      return;
+    }
+    try {
+      const dataUrl = await resizeImageToDataUrl(file);
+      setNewsPhotoUrl(dataUrl);
+    } catch (err) {
+      setNewsError(err instanceof Error ? err.message : 'Unable to prepare photo.');
+    }
+  };
+
+  const handleSaveNewsPost = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!user || !isAdmin) return;
+    setNewsError(null);
+    setNewsFeedback(null);
+
+    const trimmedTitle = newsTitle.trim();
+    const trimmedSummary = newsSummary.trim();
+    const trimmedBody = newsBody.trim();
+    const trimmedLocation = newsLocation.trim();
+    const trimmedCaption = newsPhotoCaption.trim();
+
+    if (trimmedTitle.length < 3 || trimmedTitle.length > 140) {
+      setNewsError('Headline must be between 3 and 140 characters.');
+      return;
+    }
+    if (trimmedSummary.length < 5 || trimmedSummary.length > 320) {
+      setNewsError('Short summary must be between 5 and 320 characters.');
+      return;
+    }
+    if (trimmedBody.length < 10 || trimmedBody.length > 6000) {
+      setNewsError('Full story or details must be between 10 and 6000 characters.');
+      return;
+    }
+
+    setNewsSaving(true);
+    try {
+      if (editingPostId) {
+        try {
+          await updateDoc(doc(db, 'news', editingPostId), {
+            category: newsCategory,
+            title: trimmedTitle,
+            summary: trimmedSummary,
+            body: trimmedBody,
+            eventDate: newsDate.trim(),
+            eventLocation: trimmedLocation.slice(0, 120),
+            photoDataUrl: newsPhotoUrl,
+            photoCaption: trimmedCaption.slice(0, 180),
+            published: newsPublished,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, `news/${editingPostId}`);
+        }
+        resetNewsForm();
+        setNewsFeedback('Post updated.');
+      } else {
+        try {
+          await addDoc(collection(db, 'news'), {
+            category: newsCategory,
+            title: trimmedTitle,
+            summary: trimmedSummary,
+            body: trimmedBody,
+            eventDate: newsDate.trim(),
+            eventLocation: trimmedLocation.slice(0, 120),
+            photoDataUrl: newsPhotoUrl,
+            photoCaption: trimmedCaption.slice(0, 180),
+            published: newsPublished,
+            authorId: user.uid,
+            authorName: 'Noah’s Crew',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, 'news');
+        }
+        resetNewsForm();
+        setNewsFeedback(
+          newsPublished
+            ? 'Published to Recent News & Events.'
+            : 'Saved privately as a draft.'
+        );
+      }
+    } catch (err) {
+      setNewsError(
+        err instanceof Error && !err.message.startsWith('{')
+          ? err.message
+          : 'Could not save the post right now. Please try again.'
+      );
+    } finally {
+      setNewsSaving(false);
+    }
+  };
+
+  const handleTogglePublishPost = async (post: NewsPost) => {
+    setBusyId(post.id);
+    try {
+      await updateDoc(doc(db, 'news', post.id), {
+        published: !post.published,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `news/${post.id}`);
+      } catch {
+        // logged
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteNewsPost = async (postId: string) => {
+    setBusyId(postId);
+    try {
+      await deleteDoc(doc(db, 'news', postId));
+      if (editingPostId === postId) resetNewsForm();
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `news/${postId}`);
+      } catch {
+        // logged
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleSignIn = async () => {
     setAuthError(null);
@@ -250,8 +480,8 @@ export function ModerationDrawer({ open, user, onClose }: ModerationDrawerProps)
       <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
         <div className="drawer-header">
           <div>
-            <div className="kicker">{isAdmin ? 'Crew Review Portal' : 'Noah’s Crew Account'}</div>
-            <h3>{isAdmin ? 'Submissions & Messages' : 'My Shared Moments'}</h3>
+            <div className="kicker">{isAdmin ? 'Crew Admin Portal' : 'Noah’s Crew Account'}</div>
+            <h3>{isAdmin ? 'Review, News & Messages' : 'My Shared Moments'}</h3>
           </div>
           <button
             type="button"
@@ -268,7 +498,8 @@ export function ModerationDrawer({ open, user, onClose }: ModerationDrawerProps)
             <div className="drawer-signin-card">
               <p>
                 Sign in with Google to track the review status of your shared Signs of Noah—or, for
-                Noah’s Crew organizers, to approve community sightings and read messages.
+                Noah’s Crew organizers, to approve community sightings, publish news &amp; events,
+                and read messages.
               </p>
               <button
                 type="button"
@@ -331,7 +562,16 @@ export function ModerationDrawer({ open, user, onClose }: ModerationDrawerProps)
                       className={`drawer-tab ${activeTab === 'approved' ? 'active' : ''}`}
                       onClick={() => setActiveTab('approved')}
                     >
-                      Published ({approvedSightings.length})
+                      Map ({approvedSightings.length})
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'news'}
+                      className={`drawer-tab ${activeTab === 'news' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('news')}
+                    >
+                      News ({newsPosts.length})
                     </button>
                     <button
                       type="button"
@@ -483,6 +723,239 @@ export function ModerationDrawer({ open, user, onClose }: ModerationDrawerProps)
                     </div>
                   )}
 
+                  {activeTab === 'news' && (
+                    <div className="review-list">
+                      <form className="news-composer" onSubmit={handleSaveNewsPost} noValidate>
+                        <div className="news-composer-head">
+                          <h4>{editingPostId ? 'Edit news post' : 'Post news, story, or event'}</h4>
+                          {editingPostId && (
+                            <button
+                              type="button"
+                              className="btn-link-subtle"
+                              onClick={resetNewsForm}
+                            >
+                              Cancel edit
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="composer-fields">
+                          <div className="field">
+                            <label htmlFor="newsCategory">Category</label>
+                            <select
+                              id="newsCategory"
+                              value={newsCategory}
+                              onChange={(e) => setNewsCategory(e.target.value as NewsCategory)}
+                            >
+                              <option value="update">Update</option>
+                              <option value="story">Shared Story</option>
+                              <option value="event">Upcoming Event</option>
+                            </select>
+                          </div>
+
+                          <div className="field">
+                            <label htmlFor="newsTitle">Headline *</label>
+                            <input
+                              id="newsTitle"
+                              type="text"
+                              maxLength={140}
+                              required
+                              value={newsTitle}
+                              onChange={(e) => setNewsTitle(e.target.value)}
+                              placeholder="Example: Annual Remembrance Walk in October"
+                            />
+                          </div>
+
+                          <div className="composer-row">
+                            <div className="field">
+                              <label htmlFor="newsDate">Date (optional)</label>
+                              <input
+                                id="newsDate"
+                                type="date"
+                                value={newsDate}
+                                onChange={(e) => setNewsDate(e.target.value)}
+                              />
+                            </div>
+                            <div className="field">
+                              <label htmlFor="newsLocation">Location (optional)</label>
+                              <input
+                                id="newsLocation"
+                                type="text"
+                                maxLength={120}
+                                value={newsLocation}
+                                onChange={(e) => setNewsLocation(e.target.value)}
+                                placeholder="City or venue"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="field">
+                            <label htmlFor="newsSummary">Short summary *</label>
+                            <input
+                              id="newsSummary"
+                              type="text"
+                              maxLength={320}
+                              required
+                              value={newsSummary}
+                              onChange={(e) => setNewsSummary(e.target.value)}
+                              placeholder="One or two sentences shown on the card"
+                            />
+                          </div>
+
+                          <div className="field">
+                            <label htmlFor="newsBody">Full story or event details *</label>
+                            <textarea
+                              id="newsBody"
+                              maxLength={6000}
+                              required
+                              value={newsBody}
+                              onChange={(e) => setNewsBody(e.target.value)}
+                              placeholder="Share the full update, story, or event schedule..."
+                            />
+                          </div>
+
+                          <div className="field">
+                            <label htmlFor="newsPhoto">Photo (optional)</label>
+                            <input
+                              ref={newsPhotoRef}
+                              id="newsPhoto"
+                              type="file"
+                              accept="image/*"
+                              onChange={handleNewsPhotoChange}
+                            />
+                          </div>
+
+                          {newsPhotoUrl && (
+                            <div className="photo-preview-card">
+                              <img src={newsPhotoUrl} alt="News photo preview" />
+                              <div style={{ flex: 1 }}>
+                                <input
+                                  type="text"
+                                  maxLength={180}
+                                  value={newsPhotoCaption}
+                                  onChange={(e) => setNewsPhotoCaption(e.target.value)}
+                                  placeholder="Optional photo caption"
+                                  style={{ marginBottom: '8px' }}
+                                />
+                                <button
+                                  type="button"
+                                  className="btn-link-danger"
+                                  onClick={() => {
+                                    setNewsPhotoUrl('');
+                                    setNewsPhotoCaption('');
+                                    if (newsPhotoRef.current) newsPhotoRef.current.value = '';
+                                  }}
+                                >
+                                  Remove photo
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          <label className="checkbox">
+                            <input
+                              type="checkbox"
+                              checked={newsPublished}
+                              onChange={(e) => setNewsPublished(e.target.checked)}
+                            />
+                            <span>Publish immediately on the Recent News section</span>
+                          </label>
+
+                          <button
+                            type="submit"
+                            className="btn small"
+                            disabled={newsSaving}
+                            id="save-news-post-btn"
+                          >
+                            {newsSaving
+                              ? 'Saving...'
+                              : editingPostId
+                              ? 'Save changes'
+                              : newsPublished
+                              ? 'Publish post'
+                              : 'Save draft'}
+                          </button>
+
+                          {newsError && (
+                            <div className="form-alert error" role="alert">
+                              {newsError}
+                            </div>
+                          )}
+                          {newsFeedback && (
+                            <div className="form-alert success" role="status">
+                              {newsFeedback}
+                            </div>
+                          )}
+                        </div>
+                      </form>
+
+                      <h4 className="drawer-subheading" style={{ marginTop: '10px' }}>
+                        All posts ({newsPosts.length})
+                      </h4>
+
+                      {newsPosts.length === 0 ? (
+                        <p className="empty-state-note">
+                          No news posts yet. Use the form above to publish your first update,
+                          story, or upcoming event.
+                        </p>
+                      ) : (
+                        newsPosts.map((post) => (
+                          <article key={post.id} className="review-card">
+                            <div className="review-card-top">
+                              <span className="review-sign-pill">
+                                {NEWS_CATEGORY_META[post.category].label}
+                              </span>
+                              <span
+                                className={`status-badge ${post.published ? 'approved' : 'pending'}`}
+                              >
+                                {post.published ? 'Published' : 'Draft'}
+                              </span>
+                            </div>
+                            <h4>{post.title}</h4>
+                            {(post.eventDate || post.eventLocation) && (
+                              <p className="review-meta">
+                                {[post.eventDate, post.eventLocation].filter(Boolean).join(' • ')}
+                              </p>
+                            )}
+                            {post.photoDataUrl && (
+                              <img
+                                src={post.photoDataUrl}
+                                alt={post.photoCaption || post.title}
+                                className="review-photo"
+                              />
+                            )}
+                            <p className="review-story">{post.summary}</p>
+                            <div className="review-actions">
+                              <button
+                                type="button"
+                                className="btn secondary small"
+                                onClick={() => startEditPost(post)}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="btn secondary small"
+                                disabled={busyId === post.id}
+                                onClick={() => handleTogglePublishPost(post)}
+                              >
+                                {post.published ? 'Unpublish' : 'Publish'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-link-danger"
+                                disabled={busyId === post.id}
+                                onClick={() => handleDeleteNewsPost(post.id)}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </article>
+                        ))
+                      )}
+                    </div>
+                  )}
+
                   {activeTab === 'inquiries' && (
                     <div className="review-list">
                       {inquiries.length === 0 ? (
@@ -492,7 +965,11 @@ export function ModerationDrawer({ open, user, onClose }: ModerationDrawerProps)
                           <article key={inq.id} className="review-card">
                             <div className="review-card-top">
                               <span className="review-sign-pill">{inq.topic}</span>
-                              <span className={`status-badge ${inq.status === 'reviewed' ? 'approved' : 'pending'}`}>
+                              <span
+                                className={`status-badge ${
+                                  inq.status === 'reviewed' ? 'approved' : 'pending'
+                                }`}
+                              >
                                 {inq.status === 'reviewed' ? 'Reviewed' : 'New'}
                               </span>
                             </div>
@@ -578,7 +1055,11 @@ export function ModerationDrawer({ open, user, onClose }: ModerationDrawerProps)
                         <article key={inq.id} className="review-card">
                           <div className="review-card-top">
                             <span className="review-sign-pill">{inq.topic}</span>
-                            <span className={`status-badge ${inq.status === 'reviewed' ? 'approved' : 'pending'}`}>
+                            <span
+                              className={`status-badge ${
+                                inq.status === 'reviewed' ? 'approved' : 'pending'
+                              }`}
+                            >
                               {inq.status === 'reviewed' ? 'Reviewed' : 'Sent'}
                             </span>
                           </div>
