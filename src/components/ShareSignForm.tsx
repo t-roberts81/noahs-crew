@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import {
   auth,
@@ -15,19 +15,12 @@ import { resizeImageToDataUrl } from '../utils/imageResize';
 
 interface ShareSignFormProps {
   user: User | null;
-  draftCoords: { lat: number; lng: number } | null;
-  onRequestPickOnMap: () => void;
-  onClearDraftCoords: () => void;
   onSubmitted?: () => void;
 }
 
-export function ShareSignForm({
-  user,
-  draftCoords,
-  onRequestPickOnMap,
-  onClearDraftCoords,
-  onSubmitted,
-}: ShareSignFormProps) {
+const MIN_HUMAN_FILL_MS = 3000;
+
+export function ShareSignForm({ user, onSubmitted }: ShareSignFormProps) {
   const [signType, setSignType] = useState<SignType | ''>('');
   const [sightingDate, setSightingDate] = useState('');
   const [locationLabel, setLocationLabel] = useState('');
@@ -36,6 +29,10 @@ export function ShareSignForm({
   const [photoDataUrl, setPhotoDataUrl] = useState('');
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [permissionGranted, setPermissionGranted] = useState(false);
+
+  // Invisible anti-bot honeypot & fill-time tracker
+  const [honeypot, setHoneypot] = useState('');
+  const mountedAtRef = useRef<number>(Date.now());
 
   const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -77,6 +74,17 @@ export function ShareSignForm({
     setStatusMessage(null);
     setNeedsStandaloneTab(false);
 
+    // Silent honeypot trap for automated form bots
+    if (honeypot.trim().length > 0) {
+      setStatusMessage('Thank you for sharing this moment.');
+      return;
+    }
+
+    if (Date.now() - mountedAtRef.current < MIN_HUMAN_FILL_MS) {
+      setErrorMessage('Please take a moment to finish filling out your sighting before submitting.');
+      return;
+    }
+
     if (!signType) {
       setErrorMessage('Please choose which Sign of Noah you saw.');
       return;
@@ -91,20 +99,16 @@ export function ShareSignForm({
       setErrorMessage('Please share a few words about your moment (5–2000 characters).');
       return;
     }
-    if (!draftCoords) {
-      setErrorMessage(
-        'Please drop an approximate pin on the community map above so your approved sign can appear in the right area.'
-      );
-      onRequestPickOnMap();
-      return;
-    }
     if (!permissionGranted) {
-      setErrorMessage('Please confirm permission for Noah’s Crew to review your submission.');
+      setErrorMessage(
+        'Please confirm permission to publish your Sign of Noah on the community map.'
+      );
       return;
     }
 
     setSubmitting(true);
     try {
+      // Prompt Google Sign-In directly inside the submit interaction for popup reliability
       let currentUser = auth.currentUser || user;
       if (!currentUser) {
         const authResult = await signInWithGoogle();
@@ -112,7 +116,7 @@ export function ShareSignForm({
           setNeedsStandaloneTab(authResult.needsStandaloneTab);
           setErrorMessage(
             authResult.errorMessage ||
-              'Please sign in with Google to submit your sign for review.'
+              'Please sign in with Google to share your sign on the community map.'
           );
           setSubmitting(false);
           return;
@@ -120,23 +124,48 @@ export function ShareSignForm({
         currentUser = authResult.user;
       }
 
-      const payload = {
+      // Geocode the typed City/State on our server to get approximate coordinates
+      const geoResp = await fetch(
+        `/api/geocode?address=${encodeURIComponent(trimmedLocation)}`
+      );
+      const geoData = await geoResp.json().catch(() => null);
+      if (!geoResp.ok || typeof geoData?.lat !== 'number' || typeof geoData?.lng !== 'number') {
+        setErrorMessage(
+          geoData?.error ||
+            'We could not locate that city or state on the map. Please include a state or country (for example, "Uxbridge, MA").'
+        );
+        setSubmitting(false);
+        return;
+      }
+
+      // Atomically record cooldown timestamp + bound sightingId + publish sighting
+      const batch = writeBatch(db);
+      const limitRef = doc(db, 'submissionLimits', currentUser.uid);
+      const sightingRef = doc(collection(db, 'sightings'));
+
+      batch.set(limitRef, {
+        ownerId: currentUser.uid,
+        lastSightingId: sightingRef.id,
+        lastSubmittedAt: serverTimestamp(),
+      });
+
+      batch.set(sightingRef, {
         signType,
         sightingDate: sightingDate.trim(),
         locationLabel: trimmedLocation,
-        lat: draftCoords.lat,
-        lng: draftCoords.lng,
+        lat: geoData.lat,
+        lng: geoData.lng,
         story: trimmedStory,
         displayName: displayName.trim().slice(0, 80),
         photoDataUrl,
         permissionGranted: true,
-        status: 'pending' as const,
+        status: 'approved' as const,
         ownerId: currentUser.uid,
         createdAt: serverTimestamp(),
-      };
+      });
 
       try {
-        await addDoc(collection(db, 'sightings'), payload);
+        await batch.commit();
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, 'sightings');
       }
@@ -149,20 +178,21 @@ export function ShareSignForm({
       setPhotoDataUrl('');
       setPermissionGranted(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
-      onClearDraftCoords();
+      mountedAtRef.current = Date.now();
 
       setStatusMessage(
-        'Thank you for sharing this moment. Your Sign of Noah has been received and will appear on the community map once reviewed by Noah’s Crew.'
+        'Thank you for sharing this moment. Your Sign of Noah is now live on the community map!'
       );
       onSubmitted?.();
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error && err.message.startsWith('{')
-          ? 'We could not save your submission right now. Please sign in and try again.'
-          : err instanceof Error
-          ? err.message
-          : 'Unable to submit your sign right now.'
-      );
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('Missing or insufficient permissions') || msg.startsWith('{')) {
+        setErrorMessage(
+          'Your submission was paused to prevent spam (please wait 60 seconds between posts, and make sure you are signed in with a verified Google account).'
+        );
+      } else {
+        setErrorMessage(msg || 'Unable to submit your sign right now. Please try again.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -170,6 +200,19 @@ export function ShareSignForm({
 
   return (
     <form className="form-wrap" id="signForm" onSubmit={handleSubmit} noValidate>
+      {/* Hidden honeypot field for automated bots */}
+      <div className="hp-field" aria-hidden="true">
+        <label htmlFor="websiteField">Website</label>
+        <input
+          id="websiteField"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+        />
+      </div>
+
       <div className="form-grid">
         <div className="field full">
           <label>Which sign did you see? *</label>
@@ -205,8 +248,11 @@ export function ShareSignForm({
             required
             value={locationLabel}
             onChange={(e) => setLocationLabel(e.target.value)}
-            placeholder="Example: Worcester, Massachusetts"
+            placeholder="Example: Uxbridge, Massachusetts"
           />
+          <span className="note">
+            We automatically pin the general city/region on the map—no street address needed.
+          </span>
         </div>
 
         <div className="field">
@@ -217,50 +263,6 @@ export function ShareSignForm({
             value={sightingDate}
             onChange={(e) => setSightingDate(e.target.value)}
           />
-        </div>
-
-        <div className="field full">
-          <label>Approximate map pin *</label>
-          <div className={`map-pin-picker-box ${draftCoords ? 'has-pin' : ''}`}>
-            <div>
-              {draftCoords ? (
-                <>
-                  <strong>Approximate area pinned</strong>
-                  <span className="note" style={{ display: 'block' }}>
-                    Coordinates: {draftCoords.lat.toFixed(2)}, {draftCoords.lng.toFixed(2)} (rounded
-                    to general area for privacy)
-                  </span>
-                </>
-              ) : (
-                <>
-                  <strong>Mark your general area on the map</strong>
-                  <span className="note" style={{ display: 'block' }}>
-                    Click below to drop an approximate city or region pin on the Signs of Noah map
-                    above.
-                  </span>
-                </>
-              )}
-            </div>
-            <div className="pin-box-actions">
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={onRequestPickOnMap}
-                id="form-pick-map-btn"
-              >
-                {draftCoords ? 'Move pin on map' : 'Pick spot on map'}
-              </button>
-              {draftCoords && (
-                <button
-                  type="button"
-                  className="btn-link-subtle"
-                  onClick={onClearDraftCoords}
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
         </div>
 
         <div className="field full">
@@ -277,7 +279,7 @@ export function ShareSignForm({
         </div>
 
         <div className="field">
-          <label htmlFor="yourName">Your name or initials (optional, shown if approved)</label>
+          <label htmlFor="yourName">Your name or initials (optional, shown on map)</label>
           <input
             id="yourName"
             type="text"
@@ -297,7 +299,7 @@ export function ShareSignForm({
             accept="image/*"
             onChange={handlePhotoChange}
           />
-          <span className="note">Automatically resized for sharing; reviewed before publication.</span>
+          <span className="note">Automatically resized for sharing on the community map.</span>
           {photoError && (
             <span className="field-error" role="alert">
               {photoError}
@@ -326,8 +328,7 @@ export function ShareSignForm({
               required
             />
             <span>
-              I give Noah’s Crew permission to review this submission for possible publication on
-              the community map. I understand it will not appear publicly unless approved. *
+              I give Noah’s Crew permission to publish this sighting on the public community map. *
             </span>
           </label>
         </div>
@@ -340,10 +341,10 @@ export function ShareSignForm({
             id="submit-sign-btn"
           >
             {submitting
-              ? 'Submitting...'
+              ? 'Finding location & publishing...'
               : user
-              ? 'Submit your sign for review'
-              : 'Sign in with Google & submit sign'}
+              ? 'Share sign on the map'
+              : 'Sign in with Google & share sign'}
           </button>
           <p className="note">
             Please avoid including exact home addresses or private personal details.
@@ -369,13 +370,17 @@ export function ShareSignForm({
 
       {statusMessage && (
         <div className="form-alert success" role="status" id="formMessage">
-          {statusMessage}
+          <p>{statusMessage}</p>
+          <a className="btn secondary small" href="#signs-map-panel">
+            View on the map ↑
+          </a>
         </div>
       )}
 
       <div className="disclaimer">
-        <strong>Privacy &amp; review note:</strong> Every submission is personally reviewed by
-        Noah’s Crew before appearing on the public map. Public pins show approximate locations only.
+        <strong>Privacy &amp; community care:</strong> Sightings appear right away using
+        approximate city/region pins only. Noah’s Crew monitors the map and removes spam or
+        inappropriate submissions.
       </div>
     </form>
   );

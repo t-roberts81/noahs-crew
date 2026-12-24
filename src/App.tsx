@@ -26,22 +26,19 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<AdminTab>('pending');
+  const [drawerTab, setDrawerTab] = useState<AdminTab>('map');
   const [storyModalOpen, setStoryModalOpen] = useState(false);
   const [activeGuide, setActiveGuide] = useState<SupportGuide | null>(null);
   const [activeTopic, setActiveTopic] = useState<AwarenessTopic>(AWARENESS_TOPICS[0]);
 
   const [approvedSightings, setApprovedSightings] = useState<Sighting[]>([]);
   const [publishedNews, setPublishedNews] = useState<NewsPost[]>([]);
-  const [pendingCount, setPendingCount] = useState(0);
   const [activeFilter, setActiveFilter] = useState<SignType | 'all'>('all');
-  const [draftCoords, setDraftCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [pickMode, setPickMode] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
 
   const isAdmin = isAdminUser(user);
 
-  const openPortal = (tab: AdminTab = 'pending') => {
+  const openPortal = (tab: AdminTab = 'map') => {
     setDrawerTab(tab);
     setDrawerOpen(true);
   };
@@ -113,36 +110,6 @@ export default function App() {
     );
     return () => unsub();
   }, []);
-
-  // Admin-only pending badge counter gated strictly behind verified admin auth
-  useEffect(() => {
-    if (!isAdmin) {
-      setPendingCount(0);
-      return;
-    }
-    const pendingQ = query(
-      collection(db, 'sightings'),
-      where('status', '==', 'pending')
-    );
-    const unsub = onSnapshot(
-      pendingQ,
-      (snap) => setPendingCount(snap.size),
-      (err) => {
-        try {
-          handleFirestoreError(err, OperationType.LIST, 'sightings');
-        } catch {
-          // logged
-        }
-      }
-    );
-    return () => unsub();
-  }, [isAdmin]);
-
-  const handleRequestPickOnMap = () => {
-    setPickMode(true);
-    const mapPanel = document.getElementById('signs-map-panel');
-    mapPanel?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
 
   const handleShareSite = async () => {
     const shareUrl = 'https://noahs-crew.org/';
@@ -221,14 +188,10 @@ export default function App() {
               className="nav-account-mobile"
               onClick={() => {
                 setMenuOpen(false);
-                openPortal('pending');
+                openPortal('map');
               }}
             >
-              {isAdmin
-                ? `Review Queue${pendingCount > 0 ? ` (${pendingCount})` : ''}`
-                : user
-                ? 'My Submissions'
-                : 'Crew Sign In'}
+              {isAdmin ? 'Crew Portal' : user ? 'My Signs' : 'Crew Sign In'}
             </button>
           </nav>
 
@@ -236,19 +199,10 @@ export default function App() {
             <button
               type="button"
               className="btn secondary small nav-portal-btn"
-              onClick={() => openPortal('pending')}
+              onClick={() => openPortal('map')}
               id="open-portal-btn"
             >
-              {isAdmin ? (
-                <>
-                  Review Queue
-                  {pendingCount > 0 && <span className="nav-badge">{pendingCount}</span>}
-                </>
-              ) : user ? (
-                'My Signs'
-              ) : (
-                'Crew Sign In'
-              )}
+              {isAdmin ? 'Crew Portal' : user ? 'My Signs' : 'Crew Sign In'}
             </button>
             <a className="btn small nav-cta" href="#share-sign">
               Share a Sign
@@ -357,14 +311,6 @@ export default function App() {
               sightings={approvedSightings}
               activeFilter={activeFilter}
               onFilterChange={setActiveFilter}
-              draftCoords={draftCoords}
-              pickMode={pickMode}
-              onTogglePickMode={setPickMode}
-              onPickLocation={(coords) => {
-                setDraftCoords(coords);
-                const formEl = document.getElementById('share-sign');
-                formEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }}
             />
           </div>
         </section>
@@ -702,17 +648,13 @@ export default function App() {
               <div className="kicker">Share a moment</div>
               <h2>Have you seen a sign of Noah?</h2>
               <p>
-                Whether it was a whale, teddy bear, cardinal, rainbow, or fox, we would be honored
-                to hear about the moment and add your approved sighting to our community map.
+                Whether it was a whale, teddy bear, cardinal, rainbow, or fox, enter the city and
+                state where you saw it and your sighting will appear right away on our community
+                map.
               </p>
             </div>
 
-            <ShareSignForm
-              user={user}
-              draftCoords={draftCoords}
-              onRequestPickOnMap={handleRequestPickOnMap}
-              onClearDraftCoords={() => setDraftCoords(null)}
-            />
+            <ShareSignForm user={user} />
           </div>
         </section>
 

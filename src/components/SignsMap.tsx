@@ -4,7 +4,6 @@ import {
   Map as GoogleMap,
   AdvancedMarker,
   InfoWindow,
-  type MapMouseEvent,
 } from '@vis.gl/react-google-maps';
 import { SIGNS_LIST, SIGN_BY_ID, type Sighting, type SignType } from '../types';
 import { SignIcon } from './SignIcon';
@@ -13,10 +12,6 @@ interface SignsMapProps {
   sightings: Sighting[];
   activeFilter: SignType | 'all';
   onFilterChange: (filter: SignType | 'all') => void;
-  draftCoords: { lat: number; lng: number } | null;
-  pickMode: boolean;
-  onTogglePickMode: (enabled: boolean) => void;
-  onPickLocation: (coords: { lat: number; lng: number }) => void;
 }
 
 const DEFAULT_CENTER = { lat: 39.8283, lng: -95.5795 };
@@ -35,18 +30,19 @@ function formatDateDisplay(dateStr: string): string {
   });
 }
 
+interface PositionedSighting {
+  sighting: Sighting;
+  displayPosition: { lat: number; lng: number };
+}
+
 export function SignsMap({
   sightings,
   activeFilter,
   onFilterChange,
-  draftCoords,
-  pickMode,
-  onTogglePickMode,
-  onPickLocation,
 }: SignsMapProps) {
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
   const mapId = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID';
-  const [selected, setSelected] = useState<Sighting | null>(null);
+  const [selected, setSelected] = useState<PositionedSighting | null>(null);
   const [mapsError, setMapsError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -67,25 +63,45 @@ export function SignsMap({
     return sightings.filter((item) => item.signType === activeFilter);
   }, [sightings, activeFilter]);
 
+  // Gently offset overlapping pins from the same city so every sighting stays clickable
+  const positionedSightings = useMemo<PositionedSighting[]>(() => {
+    const groups = new globalThis.Map<string, Sighting[]>();
+    for (const s of filteredSightings) {
+      const key = `${s.lat.toFixed(2)},${s.lng.toFixed(2)}`;
+      const bucket = groups.get(key) || [];
+      bucket.push(s);
+      groups.set(key, bucket);
+    }
+
+    const result: PositionedSighting[] = [];
+    for (const group of groups.values()) {
+      group.forEach((sighting, index) => {
+        if (group.length === 1) {
+          result.push({
+            sighting,
+            displayPosition: { lat: sighting.lat, lng: sighting.lng },
+          });
+          return;
+        }
+        const angle = index * 2.39996; // golden angle in radians
+        const radius = 0.008 * Math.sqrt(index + 1);
+        result.push({
+          sighting,
+          displayPosition: {
+            lat: sighting.lat + radius * Math.cos(angle),
+            lng: sighting.lng + radius * Math.sin(angle),
+          },
+        });
+      });
+    }
+    return result;
+  }, [filteredSightings]);
+
   useEffect(() => {
-    if (selected && !filteredSightings.some((s) => s.id === selected.id)) {
+    if (selected && !filteredSightings.some((s) => s.id === selected.sighting.id)) {
       setSelected(null);
     }
   }, [filteredSightings, selected]);
-
-  const handleMapClick = (event: MapMouseEvent) => {
-    const latLng = event.detail?.latLng;
-    if (!latLng) return;
-    if (pickMode) {
-      // Round slightly (~1 km granularity) to encourage approximate locations rather than exact addresses
-      const approxLat = Math.round(latLng.lat * 100) / 100;
-      const approxLng = Math.round(latLng.lng * 100) / 100;
-      onPickLocation({ lat: approxLat, lng: approxLng });
-      onTogglePickMode(false);
-    } else {
-      setSelected(null);
-    }
-  };
 
   return (
     <div className="map-panel" id="signs-map-panel">
@@ -95,22 +111,14 @@ export function SignsMap({
           <h3>Signs shared near and far</h3>
           <p className="note map-subtitle">
             {filteredSightings.length > 0
-              ? `Showing ${filteredSightings.length} approved ${
+              ? `Showing ${filteredSightings.length} ${
                   filteredSightings.length === 1 ? 'sighting' : 'sightings'
-                } on our community map.`
-              : 'Approved Signs of Noah sightings will appear here as our community shares moments around the world.'}
+                } shared by Noah’s Crew around the world.`
+              : 'Signs of Noah shared below appear automatically on our live community map.'}
           </p>
         </div>
 
         <div className="map-top-actions">
-          <button
-            type="button"
-            className={`btn ${pickMode ? 'accent-btn' : 'secondary'}`}
-            onClick={() => onTogglePickMode(!pickMode)}
-            id="toggle-map-pick-btn"
-          >
-            {pickMode ? 'Cancel pin placement' : 'Drop approximate pin'}
-          </button>
           <a className="btn" href="#share-sign">
             Share your sighting
           </a>
@@ -145,13 +153,6 @@ export function SignsMap({
         })}
       </div>
 
-      {pickMode && (
-        <div className="map-pick-banner" role="status">
-          <strong>Pin placement active:</strong> Click anywhere on the map near the general city or
-          region where you saw your sign (please avoid exact home addresses).
-        </div>
-      )}
-
       {(!apiKey || mapsError) ? (
         <div className="map-alert" role="alert">
           <strong>Interactive map unavailable:</strong>{' '}
@@ -160,7 +161,7 @@ export function SignsMap({
         </div>
       ) : (
         <APIProvider apiKey={apiKey} language="en" region="US">
-          <div className={`map-canvas-wrap ${pickMode ? 'picking' : ''}`}>
+          <div className="map-canvas-wrap">
             <GoogleMap
               defaultCenter={DEFAULT_CENTER}
               defaultZoom={DEFAULT_ZOOM}
@@ -171,18 +172,19 @@ export function SignsMap({
               streetViewControl={false}
               mapTypeControl={false}
               fullscreenControl={true}
-              onClick={handleMapClick}
+              onClick={() => setSelected(null)}
               style={{ width: '100%', height: '100%' }}
             >
-              {filteredSightings.map((sighting) => {
+              {positionedSightings.map((entry) => {
+                const { sighting, displayPosition } = entry;
                 const meta = SIGN_BY_ID[sighting.signType];
-                const isSelected = selected?.id === sighting.id;
+                const isSelected = selected?.sighting.id === sighting.id;
                 return (
                   <AdvancedMarker
                     key={sighting.id}
-                    position={{ lat: sighting.lat, lng: sighting.lng }}
+                    position={displayPosition}
                     title={`${meta.label} — ${sighting.locationLabel}`}
-                    onClick={() => setSelected(sighting)}
+                    onClick={() => setSelected(entry)}
                   >
                     <div
                       className={`custom-map-pin ${isSelected ? 'selected' : ''}`}
@@ -194,20 +196,9 @@ export function SignsMap({
                 );
               })}
 
-              {draftCoords && (
-                <AdvancedMarker
-                  position={draftCoords}
-                  title="Your selected approximate sighting location"
-                >
-                  <div className="draft-map-pin" aria-label="Selected approximate pin">
-                    <span>♡</span>
-                  </div>
-                </AdvancedMarker>
-              )}
-
               {selected && (
                 <InfoWindow
-                  position={{ lat: selected.lat, lng: selected.lng }}
+                  position={selected.displayPosition}
                   onCloseClick={() => setSelected(null)}
                   maxWidth={300}
                 >
@@ -216,39 +207,42 @@ export function SignsMap({
                       <span
                         className="infowindow-badge"
                         style={{
-                          background: SIGN_BY_ID[selected.signType].bgTint,
-                          color: SIGN_BY_ID[selected.signType].accent,
+                          background: SIGN_BY_ID[selected.sighting.signType].bgTint,
+                          color: SIGN_BY_ID[selected.sighting.signType].accent,
                         }}
                       >
-                        <SignIcon type={selected.signType} size={18} />
-                        {SIGN_BY_ID[selected.signType].label}
+                        <SignIcon type={selected.sighting.signType} size={18} />
+                        {SIGN_BY_ID[selected.sighting.signType].label}
                       </span>
-                      {selected.sightingDate && (
+                      {selected.sighting.sightingDate && (
                         <span className="infowindow-date">
-                          {formatDateDisplay(selected.sightingDate)}
+                          {formatDateDisplay(selected.sighting.sightingDate)}
                         </span>
                       )}
                     </div>
-                    <h4>{selected.locationLabel}</h4>
-                    {selected.photoDataUrl && (
+                    <h4>{selected.sighting.locationLabel}</h4>
+                    {selected.sighting.photoDataUrl && (
                       <img
-                        src={selected.photoDataUrl}
-                        alt={`${SIGN_BY_ID[selected.signType].label} shared from ${selected.locationLabel}`}
+                        src={selected.sighting.photoDataUrl}
+                        alt={`${SIGN_BY_ID[selected.sighting.signType].label} shared from ${selected.sighting.locationLabel}`}
                         className="infowindow-photo"
                       />
                     )}
-                    <p className="infowindow-story">{selected.story}</p>
+                    <p className="infowindow-story">{selected.sighting.story}</p>
                     <div className="infowindow-footer">
-                      Shared by {selected.displayName ? selected.displayName : 'a member of Noah’s Crew'}
+                      Shared by{' '}
+                      {selected.sighting.displayName
+                        ? selected.sighting.displayName
+                        : 'a member of Noah’s Crew'}
                     </div>
                   </div>
                 </InfoWindow>
               )}
             </GoogleMap>
 
-            {filteredSightings.length === 0 && !pickMode && (
+            {filteredSightings.length === 0 && (
               <div className="map-empty-pill">
-                No published {activeFilter === 'all' ? 'sightings' : SIGN_BY_ID[activeFilter].plural.toLowerCase()} yet — be the first to share a moment below.
+                No {activeFilter === 'all' ? 'sightings' : SIGN_BY_ID[activeFilter].plural.toLowerCase()} shared yet — be the first to add a moment below.
               </div>
             )}
           </div>
@@ -257,14 +251,8 @@ export function SignsMap({
 
       <div className="map-foot">
         <span>
-          All pins are reviewed by Noah’s Crew before appearing publicly and display approximate
-          city or region locations only.
+          Pins are placed automatically from the city/state shared and show approximate areas only.
         </span>
-        {draftCoords && (
-          <span className="pin-ready-tag">
-            Approximate pin selected ({draftCoords.lat.toFixed(2)}, {draftCoords.lng.toFixed(2)})
-          </span>
-        )}
       </div>
     </div>
   );

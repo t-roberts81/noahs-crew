@@ -9,6 +9,7 @@ import {
   serverTimestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import {
@@ -23,6 +24,7 @@ import {
 import {
   NEWS_CATEGORY_META,
   SIGN_BY_ID,
+  type BlockedUser,
   type Inquiry,
   type NewsCategory,
   type NewsPost,
@@ -32,7 +34,7 @@ import {
 import { SignIcon } from './SignIcon';
 import { resizeImageToDataUrl } from '../utils/imageResize';
 
-export type AdminTab = 'pending' | 'approved' | 'news' | 'inquiries';
+export type AdminTab = 'map' | 'news' | 'inquiries';
 
 interface ModerationDrawerProps {
   open: boolean;
@@ -44,13 +46,14 @@ interface ModerationDrawerProps {
 export function ModerationDrawer({
   open,
   user,
-  initialTab = 'pending',
+  initialTab = 'map',
   onClose,
 }: ModerationDrawerProps) {
   const isAdmin = isAdminUser(user);
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [allSightings, setAllSightings] = useState<Sighting[]>([]);
   const [mySightings, setMySightings] = useState<Sighting[]>([]);
+  const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
   const [newsPosts, setNewsPosts] = useState<NewsPost[]>([]);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -83,6 +86,7 @@ export function ModerationDrawer({
     if (!open || !user) {
       setAllSightings([]);
       setMySightings([]);
+      setBlockedUsers([]);
       setNewsPosts([]);
       setInquiries([]);
       return;
@@ -113,6 +117,29 @@ export function ModerationDrawer({
         }
       );
       unsubscribers.push(unsubSightings);
+
+      const unsubBlocked = onSnapshot(
+        collection(db, 'blockedUsers'),
+        (snap) => {
+          const rows: BlockedUser[] = snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<BlockedUser, 'id'>),
+          }));
+          rows.sort(
+            (a, b) =>
+              (b.blockedAt?.toMillis?.() ?? 0) - (a.blockedAt?.toMillis?.() ?? 0)
+          );
+          setBlockedUsers(rows);
+        },
+        (err) => {
+          try {
+            handleFirestoreError(err, OperationType.LIST, 'blockedUsers');
+          } catch {
+            // logged via handleFirestoreError
+          }
+        }
+      );
+      unsubscribers.push(unsubBlocked);
 
       const unsubNews = onSnapshot(
         collection(db, 'news'),
@@ -435,6 +462,44 @@ export function ModerationDrawer({
     }
   };
 
+  const handleRemoveAndBlock = async (item: Sighting) => {
+    if (!user || !isAdmin || item.ownerId === user.uid) return;
+    setBusyId(item.id);
+    try {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'sightings', item.id));
+      batch.set(doc(db, 'blockedUsers', item.ownerId), {
+        reason: `Removed sighting from ${item.locationLabel}`.slice(0, 200),
+        blockedBy: user.uid,
+        blockedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.WRITE, `blockedUsers/${item.ownerId}`);
+      } catch {
+        // logged
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleUnblockUser = async (blockedUid: string) => {
+    setBusyId(blockedUid);
+    try {
+      await deleteDoc(doc(db, 'blockedUsers', blockedUid));
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `blockedUsers/${blockedUid}`);
+      } catch {
+        // logged
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleMarkInquiryReviewed = async (inquiryId: string) => {
     setBusyId(inquiryId);
     try {
@@ -465,23 +530,22 @@ export function ModerationDrawer({
     }
   };
 
-  const pendingSightings = allSightings.filter((s) => s.status === 'pending');
-  const approvedSightings = allSightings.filter((s) => s.status === 'approved');
-  const declinedSightings = allSightings.filter((s) => s.status === 'declined');
+  const liveSightings = allSightings.filter((s) => s.status === 'approved');
+  const hiddenSightings = allSightings.filter((s) => s.status !== 'approved');
 
   return (
     <div
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Crew account and review portal"
+      aria-label="Crew account and moderation portal"
       onClick={onClose}
     >
       <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
         <div className="drawer-header">
           <div>
             <div className="kicker">{isAdmin ? 'Crew Admin Portal' : 'Noah’s Crew Account'}</div>
-            <h3>{isAdmin ? 'Review, News & Messages' : 'My Shared Moments'}</h3>
+            <h3>{isAdmin ? 'Map Posts, News & Messages' : 'My Shared Moments'}</h3>
           </div>
           <button
             type="button"
@@ -497,9 +561,9 @@ export function ModerationDrawer({
           {!user ? (
             <div className="drawer-signin-card">
               <p>
-                Sign in with Google to track the review status of your shared Signs of Noah—or, for
-                Noah’s Crew organizers, to approve community sightings, publish news &amp; events,
-                and read messages.
+                Sign in with Google to view or remove Signs of Noah you’ve shared—or, for Noah’s
+                Crew organizers, to moderate map posts, block spam accounts, publish news &amp;
+                events, and read messages.
               </p>
               <button
                 type="button"
@@ -549,20 +613,11 @@ export function ModerationDrawer({
                     <button
                       type="button"
                       role="tab"
-                      aria-selected={activeTab === 'pending'}
-                      className={`drawer-tab ${activeTab === 'pending' ? 'active' : ''}`}
-                      onClick={() => setActiveTab('pending')}
+                      aria-selected={activeTab === 'map'}
+                      className={`drawer-tab ${activeTab === 'map' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('map')}
                     >
-                      Pending ({pendingSightings.length})
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === 'approved'}
-                      className={`drawer-tab ${activeTab === 'approved' ? 'active' : ''}`}
-                      onClick={() => setActiveTab('approved')}
-                    >
-                      Map ({approvedSightings.length})
+                      Map Posts ({liveSightings.length})
                     </button>
                     <button
                       type="button"
@@ -584,21 +639,22 @@ export function ModerationDrawer({
                     </button>
                   </div>
 
-                  {activeTab === 'pending' && (
+                  {activeTab === 'map' && (
                     <div className="review-list">
-                      {pendingSightings.length === 0 ? (
+                      {liveSightings.length === 0 ? (
                         <p className="empty-state-note">
-                          No sightings waiting for review right now.
+                          No sightings posted on the map yet. New sightings appear here
+                          automatically so you can remove spam or block accounts anytime.
                         </p>
                       ) : (
-                        pendingSightings.map((item) => (
+                        liveSightings.map((item) => (
                           <article key={item.id} className="review-card">
                             <div className="review-card-top">
                               <span className="review-sign-pill">
                                 <SignIcon type={item.signType} size={18} />
                                 {SIGN_BY_ID[item.signType].label}
                               </span>
-                              <span className="status-badge pending">Pending</span>
+                              <span className="status-badge approved">Live on Map</span>
                             </div>
                             <h4>{item.locationLabel}</h4>
                             <p className="review-meta">
@@ -617,19 +673,11 @@ export function ModerationDrawer({
                             <div className="review-actions">
                               <button
                                 type="button"
-                                className="btn small"
-                                disabled={busyId === item.id}
-                                onClick={() => handleUpdateSightingStatus(item.id, 'approved')}
-                              >
-                                Approve &amp; publish
-                              </button>
-                              <button
-                                type="button"
                                 className="btn secondary small"
                                 disabled={busyId === item.id}
                                 onClick={() => handleUpdateSightingStatus(item.id, 'declined')}
                               >
-                                Decline
+                                Hide
                               </button>
                               <button
                                 type="button"
@@ -639,20 +687,30 @@ export function ModerationDrawer({
                               >
                                 Delete
                               </button>
+                              {item.ownerId !== user.uid && (
+                                <button
+                                  type="button"
+                                  className="btn-link-danger"
+                                  disabled={busyId === item.id}
+                                  onClick={() => handleRemoveAndBlock(item)}
+                                >
+                                  Remove &amp; block account
+                                </button>
+                              )}
                             </div>
                           </article>
                         ))
                       )}
 
-                      {declinedSightings.length > 0 && (
+                      {hiddenSightings.length > 0 && (
                         <details className="declined-details">
-                          <summary>Declined submissions ({declinedSightings.length})</summary>
+                          <summary>Hidden or pending posts ({hiddenSightings.length})</summary>
                           <div className="review-list" style={{ marginTop: '12px' }}>
-                            {declinedSightings.map((item) => (
+                            {hiddenSightings.map((item) => (
                               <article key={item.id} className="review-card muted">
                                 <div className="review-card-top">
                                   <strong>{item.locationLabel}</strong>
-                                  <span className="status-badge declined">Declined</span>
+                                  <span className="status-badge declined">{item.status}</span>
                                 </div>
                                 <p className="review-story">{item.story}</p>
                                 <div className="review-actions">
@@ -662,7 +720,7 @@ export function ModerationDrawer({
                                     disabled={busyId === item.id}
                                     onClick={() => handleUpdateSightingStatus(item.id, 'approved')}
                                   >
-                                    Approve instead
+                                    Restore to map
                                   </button>
                                   <button
                                     type="button"
@@ -678,47 +736,32 @@ export function ModerationDrawer({
                           </div>
                         </details>
                       )}
-                    </div>
-                  )}
 
-                  {activeTab === 'approved' && (
-                    <div className="review-list">
-                      {approvedSightings.length === 0 ? (
-                        <p className="empty-state-note">
-                          No approved sightings published on the map yet.
-                        </p>
-                      ) : (
-                        approvedSightings.map((item) => (
-                          <article key={item.id} className="review-card">
-                            <div className="review-card-top">
-                              <span className="review-sign-pill">
-                                <SignIcon type={item.signType} size={18} />
-                                {SIGN_BY_ID[item.signType].label}
-                              </span>
-                              <span className="status-badge approved">Published</span>
-                            </div>
-                            <h4>{item.locationLabel}</h4>
-                            <p className="review-story">{item.story}</p>
-                            <div className="review-actions">
-                              <button
-                                type="button"
-                                className="btn secondary small"
-                                disabled={busyId === item.id}
-                                onClick={() => handleUpdateSightingStatus(item.id, 'pending')}
-                              >
-                                Move back to pending
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-link-danger"
-                                disabled={busyId === item.id}
-                                onClick={() => handleDeleteSighting(item.id)}
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          </article>
-                        ))
+                      {blockedUsers.length > 0 && (
+                        <details className="declined-details blocked-users-box">
+                          <summary>Blocked accounts ({blockedUsers.length})</summary>
+                          <div className="review-list" style={{ marginTop: '12px' }}>
+                            {blockedUsers.map((entry) => (
+                              <article key={entry.id} className="review-card muted">
+                                <div className="review-card-top">
+                                  <strong>Account {entry.id.slice(0, 10)}…</strong>
+                                  <span className="status-badge declined">Blocked</span>
+                                </div>
+                                {entry.reason && <p className="review-meta">{entry.reason}</p>}
+                                <div className="review-actions">
+                                  <button
+                                    type="button"
+                                    className="btn secondary small"
+                                    disabled={busyId === entry.id}
+                                    onClick={() => handleUnblockUser(entry.id)}
+                                  >
+                                    Unblock
+                                  </button>
+                                </div>
+                              </article>
+                            ))}
+                          </div>
+                        </details>
                       )}
                     </div>
                   )}
@@ -1022,26 +1065,24 @@ export function ModerationDrawer({
                           </span>
                           <span className={`status-badge ${item.status}`}>
                             {item.status === 'approved'
-                              ? 'Published'
+                              ? 'Live on Map'
                               : item.status === 'declined'
-                              ? 'Not published'
-                              : 'Pending review'}
+                              ? 'Hidden'
+                              : 'Pending'}
                           </span>
                         </div>
                         <h4>{item.locationLabel}</h4>
                         <p className="review-story">{item.story}</p>
-                        {item.status === 'pending' && (
-                          <div className="review-actions">
-                            <button
-                              type="button"
-                              className="btn-link-danger"
-                              disabled={busyId === item.id}
-                              onClick={() => handleDeleteSighting(item.id)}
-                            >
-                              Withdraw submission
-                            </button>
-                          </div>
-                        )}
+                        <div className="review-actions">
+                          <button
+                            type="button"
+                            className="btn-link-danger"
+                            disabled={busyId === item.id}
+                            onClick={() => handleDeleteSighting(item.id)}
+                          >
+                            Remove my post
+                          </button>
+                        </div>
                       </article>
                     ))
                   )}

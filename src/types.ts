@@ -33,6 +33,13 @@ export interface Inquiry {
   createdAt?: Timestamp | null;
 }
 
+export interface BlockedUser {
+  id: string;
+  reason: string;
+  blockedBy: string;
+  blockedAt?: Timestamp | null;
+}
+
 export type NewsCategory = 'update' | 'story' | 'event';
 
 export interface NewsPost {

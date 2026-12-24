@@ -221,12 +221,64 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SubmissionLimit": {
+      "title": "Per-User Sighting Cooldown",
+      "description": "Tracks the last sighting ID and submission timestamp per authenticated user to enforce a 1-sighting-per-60-seconds anti-spam cooldown in Firestore rules.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user",
+          "maxLength": 128
+        },
+        "lastSightingId": {
+          "type": "string",
+          "description": "Firestore document ID of the sighting created in the same atomic batch",
+          "maxLength": 128
+        },
+        "lastSubmittedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp of last sighting submission"
+        }
+      },
+      "required": ["ownerId", "lastSightingId", "lastSubmittedAt"]
+    },
+    "BlockedUser": {
+      "title": "Blocked Account Record",
+      "description": "Admin-managed blocklist of abusive or spam accounts prevented from posting sightings or inquiries.",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "Short moderation note",
+          "maxLength": 200
+        },
+        "blockedBy": {
+          "type": "string",
+          "description": "Admin Firebase Auth UID who blocked the account",
+          "maxLength": 128
+        },
+        "blockedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when blocked"
+        }
+      },
+      "required": ["reason", "blockedBy", "blockedAt"]
     }
   },
   "firestore": {
     "/sightings/{sightingId}": {
       "schema": "Sighting",
-      "description": "Signs of Noah community sightings; publicly readable only when approved, writable by signed-in contributors as pending, moderated by Noah's Crew admins."
+      "description": "Signs of Noah community sightings; published immediately by verified non-blocked users with atomic 60-second rate limiting, removable by the contributor or verified admin."
+    },
+    "/submissionLimits/{userId}": {
+      "schema": "SubmissionLimit",
+      "description": "Per-user submission timestamp enforcing a 60-second cooldown on sightings."
+    },
+    "/blockedUsers/{userId}": {
+      "schema": "BlockedUser",
+      "description": "Admin-only blocklist preventing repeat spam or bot accounts from submitting content."
     },
     "/inquiries/{inquiryId}": {
       "schema": "Inquiry",

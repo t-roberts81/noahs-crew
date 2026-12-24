@@ -11,12 +11,22 @@ rules_version = '2';
 //    - displayName: string (required, immutable, optional public display name, size <= 80)
 //    - photoDataUrl: string (required, immutable, '' or resized jpeg/webp data URL, size <= 350000)
 //    - permissionGranted: bool (required, immutable, must be true)
-//    - status: string (required, enum: pending|approved|declined; must be pending on create)
+//    - status: string (required, enum: pending|approved|declined; published as approved on create)
 //    - ownerId: string (required, immutable, == request.auth.uid on create, size 1..128)
 //    - createdAt: timestamp (required, immutable, == request.time on create)
 //    - reviewedAt: timestamp (optional, absent on create, == request.time on admin update)
 //
-// 2. Collection /inquiries/{inquiryId}
+// 2. Collection /submissionLimits/{userId}
+//    - ownerId: string (required, immutable, == userId, size 1..128)
+//    - lastSightingId: string (required, size 1..128, binds atomic batch to at most 1 sightingId)
+//    - lastSubmittedAt: timestamp (required, == request.time on create/update; 60s cooldown for non-admins)
+//
+// 3. Collection /blockedUsers/{userId}
+//    - reason: string (required, size <= 200)
+//    - blockedBy: string (required, immutable, == admin uid, size 1..128)
+//    - blockedAt: timestamp (required, == request.time on create/update)
+//
+// 4. Collection /inquiries/{inquiryId}
 //    - topic: string (required, immutable, enum: general|volunteer|partnership|resources)
 //    - name: string (required, immutable, size 1..100)
 //    - contactEmail: string (required, immutable, '' or valid email, size <= 160)
@@ -25,7 +35,7 @@ rules_version = '2';
 //    - ownerId: string (required, immutable, == request.auth.uid on create, size 1..128)
 //    - createdAt: timestamp (required, immutable, == request.time on create)
 //
-// 3. Collection /news/{postId}
+// 5. Collection /news/{postId}
 //    - category: string (required, enum: update|story|event)
 //    - title: string (required, size 3..140)
 //    - summary: string (required, size 5..320)
@@ -42,17 +52,23 @@ rules_version = '2';
 //
 // Access Matrix:
 // - /sightings/{sightingId}:
-//   - get, list: public when status == 'approved'; owner (ownerId == request.auth.uid); or verified admin
-//   - create: authenticated user (ownerId == request.auth.uid, status == 'pending', createdAt == request.time)
+//   - get, list: verified admin; public when status == 'approved'; or owner (ownerId == request.auth.uid)
+//   - create: verified non-blocked user (ownerId == request.auth.uid, status == 'approved', atomic 1-per-60s cooldown bound by sightingId)
 //   - update: verified admin only (mutable fields: status, reviewedAt)
-//   - delete: verified admin, or owner when status == 'pending'
+//   - delete: verified admin, or owner (ownerId == request.auth.uid)
+// - /submissionLimits/{userId}:
+//   - get: owner or verified admin
+//   - create, update: verified non-blocked owner (60s cooldown on update for non-admins)
+//   - delete: verified admin only
+// - /blockedUsers/{userId}:
+//   - get, list, create, update, delete: verified admin only (cannot self-block)
 // - /inquiries/{inquiryId}:
 //   - get, list: verified admin, or owner (ownerId == request.auth.uid)
-//   - create: authenticated user (ownerId == request.auth.uid, status == 'new', createdAt == request.time)
+//   - create: verified non-blocked user (ownerId == request.auth.uid, status == 'new', createdAt == request.time)
 //   - update: verified admin only (mutable fields: status)
 //   - delete: verified admin, or owner (ownerId == request.auth.uid)
 // - /news/{postId}:
-//   - get, list: public when published == true; or verified admin (including drafts)
+//   - get, list: verified admin (including drafts); or public when published == true
 //   - create, update, delete: verified admin only (authorId and createdAt immutable on update)
 
 service cloud.firestore {
@@ -61,10 +77,23 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isVerifiedUser() {
+      return isAuthenticated() && request.auth.token.email_verified == true;
+    }
+
     function isAdmin() {
-      return isAuthenticated()
-        && request.auth.token.email == 'troberts81@gmail.com'
-        && request.auth.token.email_verified == true;
+      return isVerifiedUser()
+        && request.auth.token.email == 'troberts81@gmail.com';
+    }
+
+    function isBlockedUser(uid) {
+      return exists(/databases/$(database)/documents/blockedUsers/$(uid));
+    }
+
+    function matchesSubmissionLimit(uid, sightingId) {
+      let limit = getAfter(/databases/$(database)/documents/submissionLimits/$(uid)).data;
+      return limit.lastSubmittedAt == request.time
+        && limit.lastSightingId == sightingId;
     }
 
     function areImmutableFieldsUnchanged(fields) {
@@ -144,6 +173,29 @@ service cloud.firestore {
         && data.ownerId.size() <= 128
         && data.createdAt is timestamp
         && (!('reviewedAt' in data) || data.reviewedAt is timestamp);
+    }
+
+    function isValidSubmissionLimit(data) {
+      return data.keys().hasAll(['ownerId', 'lastSightingId', 'lastSubmittedAt'])
+        && data.keys().hasOnly(['ownerId', 'lastSightingId', 'lastSubmittedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.lastSightingId is string
+        && data.lastSightingId.size() >= 1
+        && data.lastSightingId.size() <= 128
+        && data.lastSubmittedAt is timestamp;
+    }
+
+    function isValidBlockedUser(data) {
+      return data.keys().hasAll(['reason', 'blockedBy', 'blockedAt'])
+        && data.keys().hasOnly(['reason', 'blockedBy', 'blockedAt'])
+        && data.reason is string
+        && data.reason.size() <= 200
+        && data.blockedBy is string
+        && data.blockedBy.size() >= 1
+        && data.blockedBy.size() <= 128
+        && data.blockedAt is timestamp;
     }
 
     function isValidInquiry(data) {
@@ -239,16 +291,18 @@ service cloud.firestore {
     }
 
     match /sightings/{sightingId} {
-      allow get, list: if resource.data.status == 'approved'
-        || isAdmin()
+      allow get, list: if isAdmin()
+        || resource.data.status == 'approved'
         || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
 
-      allow create: if isAuthenticated()
+      allow create: if isVerifiedUser()
+        && !isBlockedUser(request.auth.uid)
         && isValidSighting(request.resource.data)
         && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.status == 'pending'
+        && request.resource.data.status == 'approved'
         && !('reviewedAt' in request.resource.data)
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        && matchesSubmissionLimit(request.auth.uid, sightingId);
 
       allow update: if isAdmin()
         && isValidSighting(request.resource.data)
@@ -269,16 +323,55 @@ service cloud.firestore {
         && request.resource.data.reviewedAt == request.time;
 
       allow delete: if isAdmin()
-        || (isAuthenticated()
-          && resource.data.ownerId == request.auth.uid
-          && resource.data.status == 'pending');
+        || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
+    }
+
+    match /submissionLimits/{userId} {
+      allow get: if isAdmin()
+        || (isAuthenticated() && request.auth.uid == userId);
+
+      allow create: if isVerifiedUser()
+        && request.auth.uid == userId
+        && !isBlockedUser(userId)
+        && isValidSubmissionLimit(request.resource.data)
+        && request.resource.data.ownerId == userId
+        && request.resource.data.lastSubmittedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && request.auth.uid == userId
+        && !isBlockedUser(userId)
+        && isValidSubmissionLimit(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && request.resource.data.lastSubmittedAt == request.time
+        && (isAdmin() || request.time >= resource.data.lastSubmittedAt + duration.value(60, 's'));
+
+      allow delete: if isAdmin();
+    }
+
+    match /blockedUsers/{userId} {
+      allow get, list: if isAdmin();
+
+      allow create: if isAdmin()
+        && userId != request.auth.uid
+        && isValidBlockedUser(request.resource.data)
+        && request.resource.data.blockedBy == request.auth.uid
+        && request.resource.data.blockedAt == request.time;
+
+      allow update: if isAdmin()
+        && userId != request.auth.uid
+        && isValidBlockedUser(request.resource.data)
+        && areImmutableFieldsUnchanged(['blockedBy'])
+        && request.resource.data.blockedAt == request.time;
+
+      allow delete: if isAdmin();
     }
 
     match /inquiries/{inquiryId} {
       allow get, list: if isAdmin()
         || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
 
-      allow create: if isAuthenticated()
+      allow create: if isVerifiedUser()
+        && !isBlockedUser(request.auth.uid)
         && isValidInquiry(request.resource.data)
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.status == 'new'
@@ -301,7 +394,7 @@ service cloud.firestore {
     }
 
     match /news/{postId} {
-      allow get, list: if resource.data.published == true || isAdmin();
+      allow get, list: if isAdmin() || resource.data.published == true;
 
       allow create: if isAdmin()
         && isValidNewsPost(request.resource.data)
