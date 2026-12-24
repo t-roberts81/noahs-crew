@@ -355,17 +355,19 @@ export default function App() {
               <div className="kicker">Always part of our crew</div>
               <h2>Meet Noah</h2>
               <p className="lead">
-                A little boy whose memory continues to inspire love, connection, and a mission to
-                care for other families.
+                Our miracle baby boy, deeply loved little brother to Benjamin, and the heart behind
+                everything Noah’s Crew does.
               </p>
               <p className="body-copy">
-                Noah was stillborn on December 12, 2024. His life and story are at the heart of who
-                we are and why Noah’s Crew exists. Here we will share Noah’s story in our family’s
-                own words, alongside the memories and photographs we choose to share.
+                After years of miscarriages, failed IVF transfers, and a stage 4 endometriosis
+                diagnosis, one final egg retrieval gave Ashley and Tom a single embryo—and that
+                embryo became Noah. Every scan and check-up brought peace and joy until, at nearly
+                36 weeks, Noah was stillborn on December 12, 2024.
               </p>
               <blockquote className="editorial-quote">
-                “Carried for a moment, loved for a lifetime—Noah’s love ripples outward to every
-                family walking this road.”
+                “He was healthy. He was loved. He was our miracle. Just as there were no words for
+                our joy, there were no words for our heartbreak.”
+                <cite>— Ashley, Noah’s mom</cite>
               </blockquote>
               <button
                 type="button"
@@ -373,7 +375,7 @@ export default function App() {
                 onClick={() => setStoryModalOpen(true)}
                 id="open-story-btn"
               >
-                Read Noah’s story
+                Read Noah’s full story
               </button>
             </div>
 
@@ -940,7 +942,7 @@ export default function App() {
           >
             <div className="drawer-header">
               <div>
-                <div className="kicker">December 12, 2024</div>
+                <div className="kicker">December 12, 2024 • Always in Our Hearts</div>
                 <h3>Remembering Noah</h3>
               </div>
               <button
@@ -959,19 +961,52 @@ export default function App() {
                 className="story-modal-image"
               />
               <p className="lead">
-                Noah was stillborn on December 12, 2024, and he remains deeply loved every single
-                day.
+                When Ashley and Tom married in 2016, they dreamed of growing their family. With the
+                help of IVF, they welcomed their first son, Benjamin, in 2019—and from the time he
+                could talk, Benjamin wanted to be a big brother.
               </p>
               <p>
-                Noah’s Crew grew from a simple wish: that Noah’s name would always be spoken with
-                love, that families walking through stillbirth would feel less alone, and that the
-                small reminders around us—a whale, a teddy bear, a red cardinal, a rainbow, or a
-                fox—would keep our community connected across miles.
+                After years of miscarriages, failed transfers, and heartbreak, Ashley was diagnosed
+                with stage 4 endometriosis. One last egg retrieval gave them a single embryo, and
+                that embryo became their son, Noah. Every scan and check-up brought peace and joy.
+              </p>
+              <blockquote className="editorial-quote">
+                “He was healthy. He was loved. He was our miracle. Just as there were no words for
+                our joy, there were no words for our heartbreak.”
+                <cite>— Ashley</cite>
+              </blockquote>
+              <p>
+                At nearly 36 weeks, on December 12, 2024, Noah died. Six weeks later, Ashley found{' '}
+                <strong>Empty Arms Bereavement Support</strong> and began attending virtual support
+                groups—a community that became a desperately needed lifeline.
+              </p>
+              <blockquote className="editorial-quote">
+                “Support groups were the only place I felt like I could breathe, where I didn’t
+                have to pretend to be okay, where I could be completely myself and say, ‘This
+                hurts,’ and people understood without me having to explain. Empty Arms helped me
+                survive the darkest time of my life.”
+                <cite>— Ashley</cite>
+              </blockquote>
+              <p>
+                Benjamin grieves deeply for his little brother and talks about Noah often. Playing
+                with other bereaved siblings at an Empty Arms event gave him an important moment of
+                connection where he left feeling less alone—and inspired our mission to create
+                sibling care packages for big brothers and big sisters navigating loss.
               </p>
               <p>
-                Whether you are here to leave a Sign of Noah, visit Noah’s Wind Phone in Uxbridge,
-                or find gentle support on a hard day, thank you for carrying Noah’s memory with us.
+                Noah’s Crew grew from that same love and gratitude: to keep Noah’s name spoken
+                aloud, to help families find real support when they need it most, and to stay
+                connected through the five Signs of Noah—whales, teddy bears, cardinals, rainbows,
+                and foxes.
               </p>
+              <a
+                className="text-link"
+                href="#support"
+                onClick={() => setStoryModalOpen(false)}
+              >
+                Explore the support communities that helped our family{' '}
+                <span aria-hidden="true">→</span>
+              </a>
             </div>
           </div>
         </div>
