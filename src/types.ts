@@ -282,6 +282,14 @@ export const HELPFUL_RESOURCES: HelpfulResource[] = [
       'A compassionate community for bereaved fathers and non-birthing parents offering free weekly virtual peer sessions, Fatherhood After Loss groups, retreats, and no-cost mental health care.',
     url: 'https://saddadsclub.org/',
   },
+  {
+    id: 'angel-of-hope-uxbridge',
+    name: 'Blackstone Valley Angel of Hope (Uxbridge, MA)',
+    tag: 'Children’s Memorial Garden',
+    description:
+      'A peaceful Children’s Memorial Garden beside Peaceful Pond in Uxbridge, Massachusetts (121 Hartford Ave East), offering families a quiet place to reflect, remember their children, and gather for the annual December 6 candlelight vigil.',
+    url: 'https://blackstonevalleyangelofhope.org/',
+  },
 ];
 
 export const NOAHS_WIND_PHONE_URL =

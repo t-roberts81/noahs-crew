@@ -493,7 +493,7 @@ export default function App() {
                 </p>
               </div>
 
-              <div className="grid three">
+              <div className="grid two">
                 {HELPFUL_RESOURCES.map((res) => (
                   <a
                     key={res.id}
