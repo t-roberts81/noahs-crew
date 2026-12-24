@@ -248,3 +248,48 @@ export const AWARENESS_TOPICS: AwarenessTopic[] = [
     ],
   },
 ];
+
+export interface HelpfulResource {
+  id: string;
+  name: string;
+  tag: string;
+  description: string;
+  url: string;
+}
+
+export const HELPFUL_RESOURCES: HelpfulResource[] = [
+  {
+    id: 'empty-arms',
+    name: 'Empty Arms Bereavement Support',
+    tag: 'Peer Support & Groups',
+    description:
+      'A warm Massachusetts-based nonprofit serving families locally and nationwide after miscarriage, stillbirth, or early infant loss with free support groups, individual peer connections, and therapist guidance.',
+    url: 'https://www.emptyarmsbereavement.org/',
+  },
+  {
+    id: 'guys-and-grief',
+    name: 'Guys and Grief',
+    tag: 'Podcast & 1:1 Support for Dads',
+    description:
+      'Created by three bereaved fathers who have walked through pregnancy and infant loss, offering honest podcast conversations and one-on-one peer connections specifically for grieving dads.',
+    url: 'https://guysandgrief.com/',
+  },
+  {
+    id: 'sad-dads-club',
+    name: 'Sad Dads Club',
+    tag: 'Community & Care for Fathers',
+    description:
+      'A compassionate community for bereaved fathers and non-birthing parents offering free weekly virtual peer sessions, Fatherhood After Loss groups, retreats, and no-cost mental health care.',
+    url: 'https://saddadsclub.org/',
+  },
+];
+
+export const NOAHS_WIND_PHONE_URL =
+  'https://www.mywindphone.com/maps/wind-phone-uxbridge-ma-usa';
+
+// Set these URLs whenever the Noah's Crew apparel shop and Amazon Wish List go live
+export const SUPPORT_US_LINKS = {
+  apparelShopUrl: '' as string,
+  siblingWishlistUrl: '' as string,
+};
+

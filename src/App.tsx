@@ -4,8 +4,11 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, isAdminUser, OperationType } from './firebase';
 import {
   AWARENESS_TOPICS,
+  HELPFUL_RESOURCES,
+  NOAHS_WIND_PHONE_URL,
   SIGNS_LIST,
   SUPPORT_GUIDES,
+  SUPPORT_US_LINKS,
   type AwarenessTopic,
   type NewsPost,
   type Sighting,
@@ -210,8 +213,8 @@ export default function App() {
             <a href="#awareness" onClick={() => setMenuOpen(false)}>
               Awareness
             </a>
-            <a href="#involved" onClick={() => setMenuOpen(false)}>
-              Get Involved
+            <a href="#support-us" onClick={() => setMenuOpen(false)}>
+              Support Us
             </a>
             <button
               type="button"
@@ -298,8 +301,8 @@ export default function App() {
                 to feel comfortable speaking their baby’s name, and Noah’s memory to continue
                 bringing warmth and meaningful change to others.
               </p>
-              <a className="text-link" href="#involved">
-                Learn how to get involved <span aria-hidden="true">→</span>
+              <a className="text-link" href="#support-us">
+                Learn how to support our mission <span aria-hidden="true">→</span>
               </a>
             </div>
 
@@ -407,6 +410,45 @@ export default function App() {
           </div>
         </section>
 
+        <section id="wind-phone" className="section section-soft wind-phone-section">
+          <div className="container">
+            <div className="wind-phone-card">
+              <figure className="wind-phone-media">
+                <img
+                  src="/images/wind-phone.jpg"
+                  alt="Watercolor illustration of a peaceful wooden wind phone shelter along a New England woodland trail with a red cardinal nearby"
+                />
+              </figure>
+              <div className="wind-phone-copy">
+                <div className="kicker">A quiet place to speak to loved ones</div>
+                <h2>Wind Phones &amp; Noah’s Wind Phone</h2>
+                <p className="lead">
+                  A wind phone is an unconnected telephone tucked into a peaceful outdoor space
+                  where anyone carrying grief can pick up the receiver and let the wind carry
+                  unspoken words, memories, and love to someone they miss.
+                </p>
+                <p className="body-copy">
+                  Inspired by the original <em>Kaze no Denwa</em> in Japan, wind phones offer a
+                  gentle, private place to pause and feel close. You can visit Noah’s Wind Phone in
+                  Uxbridge, Massachusetts—whether to say hello to Noah or to speak to your own
+                  loved one.
+                </p>
+                <div className="wind-phone-actions">
+                  <a
+                    className="btn"
+                    href={NOAHS_WIND_PHONE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    id="noahs-wind-phone-link"
+                  >
+                    Visit Noah’s Wind Phone (Uxbridge, MA) <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <RecentNewsSection
           posts={publishedNews}
           isAdmin={isAdmin}
@@ -419,8 +461,8 @@ export default function App() {
               <div className="kicker">You are not alone</div>
               <h2>Support &amp; Resources</h2>
               <p>
-                Finding your way after a loss can feel overwhelming. We want to help families and
-                their loved ones find gentle, trustworthy guidance at their own pace.
+                Finding your way after a loss can feel overwhelming. Here are gentle starting
+                points alongside communities and organizations that truly helped our family.
               </p>
             </div>
 
@@ -441,10 +483,36 @@ export default function App() {
               ))}
             </div>
 
-            <p className="note centered-note">
-              Vetted support organizations, helplines, and local family resources will be reviewed
-              and added here ahead of full public launch.
-            </p>
+            <div className="helpful-resources-block">
+              <div className="helpful-resources-head">
+                <div className="kicker">Trusted communities</div>
+                <h3>Resources That Helped Us</h3>
+                <p>
+                  Organizations, podcasts, and peer communities that offered real comfort and
+                  connection along our journey.
+                </p>
+              </div>
+
+              <div className="grid three">
+                {HELPFUL_RESOURCES.map((res) => (
+                  <a
+                    key={res.id}
+                    href={res.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="card helpful-resource-card"
+                    id={`resource-${res.id}`}
+                  >
+                    <span className="helpful-resource-tag">{res.tag}</span>
+                    <h4>{res.name}</h4>
+                    <p>{res.description}</p>
+                    <span className="text-link">
+                      Visit resource <span aria-hidden="true">↗</span>
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 
@@ -496,57 +564,133 @@ export default function App() {
           </div>
         </section>
 
-        <section id="involved" className="section section-warm">
+        <section id="support-us" className="section section-warm">
           <div className="container">
             <div className="section-heading">
-              <div className="kicker">Be part of the crew</div>
+              <div className="kicker">Support Us</div>
               <h2>Help carry Noah’s legacy forward.</h2>
               <p>
-                Whether you share a moment, lend a hand at a community gathering, or help spark
-                compassionate conversations, there is a place for you in Noah’s Crew.
+                Every shirt worn, every sibling care package item gifted, and every conversation
+                shared helps bring comfort to grieving families and keeps Noah’s memory shining.
               </p>
             </div>
 
-            <div className="grid three">
-              <article className="card involved-card">
-                <div className="symbol">📣</div>
-                <h3>Spread awareness</h3>
+            <div className="grid two support-us-featured">
+              <article className="card support-us-card">
+                <div className="support-us-top">
+                  <div className="symbol support-us-symbol">👕</div>
+                  <span className="tbd-badge">
+                    {SUPPORT_US_LINKS.apparelShopUrl ? 'Shop open' : 'Store link coming soon'}
+                  </span>
+                </div>
+                <h3>Noah’s Crew Apparel</h3>
                 <p>
-                  Share Noah’s Crew with friends and family to help make conversations about
-                  stillbirth open, gentle, and visible.
+                  Show your love for Noah and help raise stillbirth awareness with official Noah’s
+                  Crew apparel. Proceeds support our remembrance initiatives and family care
+                  efforts.
                 </p>
-                <button
-                  type="button"
-                  className="btn secondary small"
-                  onClick={handleShareSite}
-                  style={{ marginTop: '18px' }}
-                >
-                  {copiedShare ? 'Link copied (noahs-crew.org)' : 'Share noahs-crew.org'}
-                </button>
+                <div className="support-us-actions">
+                  {SUPPORT_US_LINKS.apparelShopUrl ? (
+                    <a
+                      className="btn"
+                      href={SUPPORT_US_LINKS.apparelShopUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Shop Noah’s Crew Apparel <span aria-hidden="true">↗</span>
+                    </a>
+                  ) : (
+                    <>
+                      <button type="button" className="btn" disabled>
+                        Shop Noah’s Crew Apparel (Link TBD)
+                      </button>
+                      <a className="text-link" href="#contact" style={{ marginTop: 0 }}>
+                        Ask to be notified <span aria-hidden="true">→</span>
+                      </a>
+                    </>
+                  )}
+                </div>
               </article>
 
-              <article className="card involved-card">
-                <div className="symbol">🤝</div>
-                <h3>Volunteer or partner</h3>
+              <article className="card support-us-card">
+                <div className="support-us-top">
+                  <div className="symbol support-us-symbol">🎁</div>
+                  <span className="tbd-badge">
+                    {SUPPORT_US_LINKS.siblingWishlistUrl
+                      ? 'Wish list live'
+                      : 'Amazon Wish List link coming soon'}
+                  </span>
+                </div>
+                <h3>Sibling Care Packages — Amazon Wish List</h3>
                 <p>
-                  Connect with us about community remembrance projects, hospital care packages,
-                  events, and local partnerships.
+                  Big brothers and big sisters grieve deeply, too. Purchase comfort items,
+                  storybooks, and keepsakes from our Amazon Wish List to help us assemble sibling
+                  care packages for families after loss.
                 </p>
-                <a className="text-link" href="#contact">
-                  Reach out to partner <span aria-hidden="true">→</span>
-                </a>
+                <div className="support-us-actions">
+                  {SUPPORT_US_LINKS.siblingWishlistUrl ? (
+                    <a
+                      className="btn"
+                      href={SUPPORT_US_LINKS.siblingWishlistUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      View Amazon Wish List <span aria-hidden="true">↗</span>
+                    </a>
+                  ) : (
+                    <>
+                      <button type="button" className="btn" disabled>
+                        Amazon Wish List (Link TBD)
+                      </button>
+                      <a className="text-link" href="#contact" style={{ marginTop: 0 }}>
+                        Donate items or inquire <span aria-hidden="true">→</span>
+                      </a>
+                    </>
+                  )}
+                </div>
+              </article>
+            </div>
+
+            <div className="grid two support-us-secondary">
+              <article className="card involved-card compact-card">
+                <div className="compact-card-row">
+                  <span className="compact-card-icon" aria-hidden="true">
+                    📣
+                  </span>
+                  <div>
+                    <h3>Spread awareness</h3>
+                    <p>
+                      Share Noah’s Crew with friends and family to help make conversations about
+                      stillbirth open, gentle, and visible.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn secondary small"
+                      onClick={handleShareSite}
+                      style={{ marginTop: '14px' }}
+                    >
+                      {copiedShare ? 'Link copied (noahs-crew.org)' : 'Share noahs-crew.org'}
+                    </button>
+                  </div>
+                </div>
               </article>
 
-              <article className="card involved-card">
-                <div className="symbol">💙</div>
-                <h3>Support our work</h3>
-                <p>
-                  Donation opportunities and fundraising initiatives are being thoughtfully
-                  prepared as Noah’s Crew grows.
-                </p>
-                <a className="text-link" href="#contact">
-                  Stay in the loop <span aria-hidden="true">→</span>
-                </a>
+              <article className="card involved-card compact-card">
+                <div className="compact-card-row">
+                  <span className="compact-card-icon" aria-hidden="true">
+                    🤝
+                  </span>
+                  <div>
+                    <h3>Volunteer or partner</h3>
+                    <p>
+                      Connect with us about sibling care package drives, community remembrance
+                      events, and local partnerships.
+                    </p>
+                    <a className="text-link" href="#contact" style={{ marginTop: '12px' }}>
+                      Reach out to partner <span aria-hidden="true">→</span>
+                    </a>
+                  </div>
+                </div>
               </article>
             </div>
           </div>
@@ -591,15 +735,16 @@ export default function App() {
               <h4>Explore</h4>
               <a href="#mission">Our Mission</a>
               <a href="#story">Noah’s Story</a>
+              <a href="#wind-phone">Noah’s Wind Phone</a>
               <a href="#news">Recent News &amp; Events</a>
               <a href="#signs">Signs of Noah</a>
-              <a href="#support">Support &amp; Resources</a>
             </div>
 
             <div>
-              <h4>Get involved</h4>
+              <h4>Support &amp; Connect</h4>
+              <a href="#support">Support &amp; Resources</a>
               <a href="#awareness">Stillbirth Awareness</a>
-              <a href="#involved">Volunteer &amp; Partner</a>
+              <a href="#support-us">Support Us</a>
               <a href="#share-sign">Share a Sign</a>
               <a href="#contact">Contact Us</a>
             </div>

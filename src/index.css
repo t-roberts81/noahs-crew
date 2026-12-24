@@ -1703,11 +1703,207 @@ textarea:focus {
   gap: 10px;
 }
 
+/* Wind Phone Section */
+.wind-phone-section {
+  padding: 68px 0;
+}
+
+.wind-phone-card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: clamp(20px, 3vw, 34px);
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  gap: 36px;
+  align-items: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.wind-phone-media {
+  margin: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--pale);
+}
+
+.wind-phone-media img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.wind-phone-copy h2 {
+  font-size: clamp(1.9rem, 3.4vw, 2.65rem);
+}
+
+.wind-phone-actions {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Helpful Resources Sub-section */
+.helpful-resources-block {
+  margin-top: 56px;
+  padding-top: 44px;
+  border-top: 1px solid var(--line);
+}
+
+.helpful-resources-head {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 30px;
+}
+
+.helpful-resources-head h3 {
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  color: var(--navy);
+  margin: 0 0 8px;
+}
+
+.helpful-resources-head p {
+  color: var(--muted);
+  margin: 0;
+}
+
+.helpful-resource-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  cursor: pointer;
+}
+
+.helpful-resource-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: #b7d3e6;
+}
+
+.helpful-resource-tag {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--sky);
+  color: var(--navy);
+  font-size: 0.74rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.helpful-resource-card h4 {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  line-height: 1.18;
+  color: var(--navy);
+  margin: 0 0 10px;
+}
+
+.helpful-resource-card p {
+  flex: 1;
+}
+
+/* Support Us Section */
+.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.support-us-featured {
+  margin-bottom: 22px;
+}
+
+.support-us-card {
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+}
+
+.support-us-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.support-us-symbol {
+  width: 68px;
+  height: 68px;
+  font-size: 2rem;
+  border-radius: 16px;
+}
+
+.tbd-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--amber-bg);
+  border: 1px solid var(--amber-line);
+  color: var(--amber-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.support-us-card h3 {
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  margin: 4px 0 10px;
+}
+
+.support-us-card p {
+  flex: 1;
+}
+
+.support-us-actions {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.compact-card {
+  padding: 22px 24px;
+}
+
+.compact-card-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.compact-card-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: var(--pale);
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+.compact-card h3 {
+  margin: 0 0 6px;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .news-grid {
     grid-template-columns: 1fr 1fr;
   }
+
+  .wind-phone-card {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
   nav {
     display: none;
     position: absolute;
@@ -1779,6 +1975,7 @@ textarea:focus {
   }
 
   .split-feature,
+  .two,
   .three,
   .news-grid,
   .composer-row,
