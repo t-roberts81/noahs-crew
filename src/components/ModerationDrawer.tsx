@@ -33,6 +33,7 @@ import {
 } from '../types';
 import { SignIcon } from './SignIcon';
 import { resizeImageToDataUrl } from '../utils/imageResize';
+import { useDialogAccessibility } from '../utils/useDialogAccessibility';
 
 export type AdminTab = 'map' | 'news' | 'inquiries';
 
@@ -57,6 +58,7 @@ export function ModerationDrawer({
   const [newsPosts, setNewsPosts] = useState<NewsPost[]>([]);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [needsStandaloneTab, setNeedsStandaloneTab] = useState(false);
 
@@ -75,10 +77,13 @@ export function ModerationDrawer({
   const [newsFeedback, setNewsFeedback] = useState<string | null>(null);
   const [newsError, setNewsError] = useState<string | null>(null);
   const newsPhotoRef = useRef<HTMLInputElement | null>(null);
+  const drawerBodyRef = useRef<HTMLDivElement | null>(null);
+  const drawerPanelRef = useDialogAccessibility(open, onClose);
 
   useEffect(() => {
     if (open) {
       setActiveTab(initialTab);
+      setConfirmKey(null);
     }
   }, [open, initialTab]);
 
@@ -277,6 +282,7 @@ export function ModerationDrawer({
     setNewsPublished(post.published);
     setNewsFeedback(null);
     setNewsError(null);
+    drawerBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleNewsPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -532,6 +538,7 @@ export function ModerationDrawer({
 
   const liveSightings = allSightings.filter((s) => s.status === 'approved');
   const hiddenSightings = allSightings.filter((s) => s.status !== 'approved');
+  const unreadInquiryCount = inquiries.filter((inq) => inq.status !== 'reviewed').length;
 
   return (
     <div
@@ -541,7 +548,12 @@ export function ModerationDrawer({
       aria-label="Crew account and moderation portal"
       onClick={onClose}
     >
-      <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="drawer-panel"
+        ref={drawerPanelRef}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="drawer-header">
           <div>
             <div className="kicker">{isAdmin ? 'Crew Admin Portal' : 'Noah’s Crew Account'}</div>
@@ -557,7 +569,7 @@ export function ModerationDrawer({
           </button>
         </div>
 
-        <div className="drawer-body">
+        <div className="drawer-body" ref={drawerBodyRef}>
           {!user ? (
             <div className="drawer-signin-card">
               <p>
@@ -615,7 +627,10 @@ export function ModerationDrawer({
                       role="tab"
                       aria-selected={activeTab === 'map'}
                       className={`drawer-tab ${activeTab === 'map' ? 'active' : ''}`}
-                      onClick={() => setActiveTab('map')}
+                      onClick={() => {
+                        setActiveTab('map');
+                        setConfirmKey(null);
+                      }}
                     >
                       Map Posts ({liveSightings.length})
                     </button>
@@ -624,7 +639,10 @@ export function ModerationDrawer({
                       role="tab"
                       aria-selected={activeTab === 'news'}
                       className={`drawer-tab ${activeTab === 'news' ? 'active' : ''}`}
-                      onClick={() => setActiveTab('news')}
+                      onClick={() => {
+                        setActiveTab('news');
+                        setConfirmKey(null);
+                      }}
                     >
                       News ({newsPosts.length})
                     </button>
@@ -633,9 +651,17 @@ export function ModerationDrawer({
                       role="tab"
                       aria-selected={activeTab === 'inquiries'}
                       className={`drawer-tab ${activeTab === 'inquiries' ? 'active' : ''}`}
-                      onClick={() => setActiveTab('inquiries')}
+                      onClick={() => {
+                        setActiveTab('inquiries');
+                        setConfirmKey(null);
+                      }}
                     >
                       Messages ({inquiries.length})
+                      {unreadInquiryCount > 0 && (
+                        <span className="nav-badge" aria-label={`${unreadInquiryCount} new`}>
+                          {unreadInquiryCount}
+                        </span>
+                      )}
                     </button>
                   </div>
 
@@ -651,7 +677,7 @@ export function ModerationDrawer({
                           <article key={item.id} className="review-card">
                             <div className="review-card-top">
                               <span className="review-sign-pill">
-                                <SignIcon type={item.signType} size={18} />
+                                <SignIcon type={item.signType} size={18} decorative />
                                 {SIGN_BY_ID[item.signType].label}
                               </span>
                               <span className="status-badge approved">Live on Map</span>
@@ -679,24 +705,69 @@ export function ModerationDrawer({
                               >
                                 Hide
                               </button>
-                              <button
-                                type="button"
-                                className="btn-link-danger"
-                                disabled={busyId === item.id}
-                                onClick={() => handleDeleteSighting(item.id)}
-                              >
-                                Delete
-                              </button>
-                              {item.ownerId !== user.uid && (
+                              {confirmKey === `del-sighting-${item.id}` ? (
+                                <span className="confirm-inline">
+                                  <button
+                                    type="button"
+                                    className="btn accent-btn small"
+                                    disabled={busyId === item.id}
+                                    onClick={() => {
+                                      setConfirmKey(null);
+                                      void handleDeleteSighting(item.id);
+                                    }}
+                                  >
+                                    Confirm delete
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-link-subtle"
+                                    onClick={() => setConfirmKey(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                </span>
+                              ) : (
                                 <button
                                   type="button"
                                   className="btn-link-danger"
                                   disabled={busyId === item.id}
-                                  onClick={() => handleRemoveAndBlock(item)}
+                                  onClick={() => setConfirmKey(`del-sighting-${item.id}`)}
                                 >
-                                  Remove &amp; block account
+                                  Delete
                                 </button>
                               )}
+                              {item.ownerId !== user.uid &&
+                                (confirmKey === `block-${item.id}` ? (
+                                  <span className="confirm-inline">
+                                    <button
+                                      type="button"
+                                      className="btn accent-btn small"
+                                      disabled={busyId === item.id}
+                                      onClick={() => {
+                                        setConfirmKey(null);
+                                        void handleRemoveAndBlock(item);
+                                      }}
+                                    >
+                                      Confirm remove &amp; block
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn-link-subtle"
+                                      onClick={() => setConfirmKey(null)}
+                                    >
+                                      Cancel
+                                    </button>
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="btn-link-danger"
+                                    disabled={busyId === item.id}
+                                    onClick={() => setConfirmKey(`block-${item.id}`)}
+                                  >
+                                    Remove &amp; block account
+                                  </button>
+                                ))}
                             </div>
                           </article>
                         ))
@@ -722,14 +793,37 @@ export function ModerationDrawer({
                                   >
                                     Restore to map
                                   </button>
-                                  <button
-                                    type="button"
-                                    className="btn-link-danger"
-                                    disabled={busyId === item.id}
-                                    onClick={() => handleDeleteSighting(item.id)}
-                                  >
-                                    Delete
-                                  </button>
+                                  {confirmKey === `del-hidden-${item.id}` ? (
+                                    <span className="confirm-inline">
+                                      <button
+                                        type="button"
+                                        className="btn accent-btn small"
+                                        disabled={busyId === item.id}
+                                        onClick={() => {
+                                          setConfirmKey(null);
+                                          void handleDeleteSighting(item.id);
+                                        }}
+                                      >
+                                        Confirm delete
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="btn-link-subtle"
+                                        onClick={() => setConfirmKey(null)}
+                                      >
+                                        Cancel
+                                      </button>
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="btn-link-danger"
+                                      disabled={busyId === item.id}
+                                      onClick={() => setConfirmKey(`del-hidden-${item.id}`)}
+                                    >
+                                      Delete
+                                    </button>
+                                  )}
                                 </div>
                               </article>
                             ))}
@@ -984,14 +1078,37 @@ export function ModerationDrawer({
                               >
                                 {post.published ? 'Unpublish' : 'Publish'}
                               </button>
-                              <button
-                                type="button"
-                                className="btn-link-danger"
-                                disabled={busyId === post.id}
-                                onClick={() => handleDeleteNewsPost(post.id)}
-                              >
-                                Delete
-                              </button>
+                              {confirmKey === `del-news-${post.id}` ? (
+                                <span className="confirm-inline">
+                                  <button
+                                    type="button"
+                                    className="btn accent-btn small"
+                                    disabled={busyId === post.id}
+                                    onClick={() => {
+                                      setConfirmKey(null);
+                                      void handleDeleteNewsPost(post.id);
+                                    }}
+                                  >
+                                    Confirm delete
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-link-subtle"
+                                    onClick={() => setConfirmKey(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn-link-danger"
+                                  disabled={busyId === post.id}
+                                  onClick={() => setConfirmKey(`del-news-${post.id}`)}
+                                >
+                                  Delete
+                                </button>
+                              )}
                             </div>
                           </article>
                         ))
@@ -1032,14 +1149,37 @@ export function ModerationDrawer({
                                   Mark reviewed
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                className="btn-link-danger"
-                                disabled={busyId === inq.id}
-                                onClick={() => handleDeleteInquiry(inq.id)}
-                              >
-                                Delete
-                              </button>
+                              {confirmKey === `del-inq-${inq.id}` ? (
+                                <span className="confirm-inline">
+                                  <button
+                                    type="button"
+                                    className="btn accent-btn small"
+                                    disabled={busyId === inq.id}
+                                    onClick={() => {
+                                      setConfirmKey(null);
+                                      void handleDeleteInquiry(inq.id);
+                                    }}
+                                  >
+                                    Confirm delete
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-link-subtle"
+                                    onClick={() => setConfirmKey(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn-link-danger"
+                                  disabled={busyId === inq.id}
+                                  onClick={() => setConfirmKey(`del-inq-${inq.id}`)}
+                                >
+                                  Delete
+                                </button>
+                              )}
                             </div>
                           </article>
                         ))
@@ -1060,7 +1200,7 @@ export function ModerationDrawer({
                       <article key={item.id} className="review-card">
                         <div className="review-card-top">
                           <span className="review-sign-pill">
-                            <SignIcon type={item.signType} size={18} />
+                            <SignIcon type={item.signType} size={18} decorative />
                             {SIGN_BY_ID[item.signType].label}
                           </span>
                           <span className={`status-badge ${item.status}`}>
@@ -1074,14 +1214,37 @@ export function ModerationDrawer({
                         <h4>{item.locationLabel}</h4>
                         <p className="review-story">{item.story}</p>
                         <div className="review-actions">
-                          <button
-                            type="button"
-                            className="btn-link-danger"
-                            disabled={busyId === item.id}
-                            onClick={() => handleDeleteSighting(item.id)}
-                          >
-                            Remove my post
-                          </button>
+                          {confirmKey === `del-mine-${item.id}` ? (
+                            <span className="confirm-inline">
+                              <button
+                                type="button"
+                                className="btn accent-btn small"
+                                disabled={busyId === item.id}
+                                onClick={() => {
+                                  setConfirmKey(null);
+                                  void handleDeleteSighting(item.id);
+                                }}
+                              >
+                                Confirm removal
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-link-subtle"
+                                onClick={() => setConfirmKey(null)}
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-link-danger"
+                              disabled={busyId === item.id}
+                              onClick={() => setConfirmKey(`del-mine-${item.id}`)}
+                            >
+                              Remove my post
+                            </button>
+                          )}
                         </div>
                       </article>
                     ))

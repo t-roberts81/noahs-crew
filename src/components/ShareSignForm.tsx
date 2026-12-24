@@ -194,7 +194,7 @@ export function ShareSignForm({ user, onSubmitted }: ShareSignFormProps) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('Missing or insufficient permissions') || msg.startsWith('{')) {
         setErrorMessage(
-          'Your submission was paused to prevent spam (please wait 60 seconds between posts, and make sure you are signed in with a verified Google account).'
+          'Please wait a minute before sharing another sign, and make sure you are signed in with a verified Google account.'
         );
       } else {
         setErrorMessage(msg || 'Unable to submit your sign right now. Please try again.');
@@ -236,7 +236,7 @@ export function ShareSignForm({ user, onSubmitted }: ShareSignFormProps) {
                   id={`pick-sign-${sign.id}`}
                 >
                   <span className="sign-picker-icon" style={{ background: sign.bgTint }}>
-                    <SignIcon type={sign.id} size={28} />
+                    <SignIcon type={sign.id} size={32} decorative />
                   </span>
                   <span className="sign-picker-label">{sign.label}</span>
                 </button>
@@ -246,7 +246,7 @@ export function ShareSignForm({ user, onSubmitted }: ShareSignFormProps) {
         </div>
 
         <div className="field">
-          <label htmlFor="location">Where did you see it? (City, State or Country) *</label>
+          <label htmlFor="location">City, state, or country *</label>
           <input
             id="location"
             type="text"
@@ -254,15 +254,15 @@ export function ShareSignForm({ user, onSubmitted }: ShareSignFormProps) {
             required
             value={locationLabel}
             onChange={(e) => setLocationLabel(e.target.value)}
-            placeholder="Example: Uxbridge, Massachusetts"
+            placeholder="e.g., Uxbridge, MA"
           />
           <span className="note">
-            We automatically pin the general city/region on the map—no street address needed.
+            Pinned automatically to the general area—no street address needed.
           </span>
         </div>
 
         <div className="field">
-          <label htmlFor="sightingDate">When did you see it?</label>
+          <label htmlFor="sightingDate">Date seen (optional)</label>
           <input
             id="sightingDate"
             type="date"
@@ -285,15 +285,16 @@ export function ShareSignForm({ user, onSubmitted }: ShareSignFormProps) {
         </div>
 
         <div className="field">
-          <label htmlFor="yourName">Your name or initials (optional, shown on map)</label>
+          <label htmlFor="yourName">Your name or initials (optional)</label>
           <input
             id="yourName"
             type="text"
             maxLength={80}
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            placeholder="First name, initials, or leave blank"
+            placeholder="First name, initials, or blank"
           />
+          <span className="note">Shown publicly on the map if filled in.</span>
         </div>
 
         <div className="field">
@@ -305,7 +306,7 @@ export function ShareSignForm({ user, onSubmitted }: ShareSignFormProps) {
             accept="image/*"
             onChange={handlePhotoChange}
           />
-          <span className="note">Automatically resized for sharing on the community map.</span>
+          <span className="note">Automatically resized for the community map.</span>
           {photoError && (
             <span className="field-error" role="alert">
               {photoError}
@@ -353,7 +354,9 @@ export function ShareSignForm({ user, onSubmitted }: ShareSignFormProps) {
               : 'Sign in with Google & share sign'}
           </button>
           <p className="note">
-            Please avoid including exact home addresses or private personal details.
+            {!user
+              ? 'You’ll be asked to sign in with Google to help keep our community map free of spam. Please avoid exact street addresses.'
+              : 'Please avoid including exact home addresses or private personal details.'}
           </p>
         </div>
       </div>

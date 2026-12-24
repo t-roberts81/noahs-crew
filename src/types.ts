@@ -97,7 +97,7 @@ export const SIGNS_LIST: SignMeta[] = [
     plural: 'Whales',
     shortDesc: 'Calm strength across deep water',
     accent: '#1b5f8a',
-    bgTint: '#e7f2f9',
+    bgTint: '#f2f7fb',
     emoji: '🐋',
   },
   {
@@ -106,7 +106,7 @@ export const SIGNS_LIST: SignMeta[] = [
     plural: 'Teddy bears',
     shortDesc: 'Comfort, warmth, and closeness',
     accent: '#8c6239',
-    bgTint: '#f7efe6',
+    bgTint: '#faf5ef',
     emoji: '🧸',
   },
   {
@@ -114,8 +114,8 @@ export const SIGNS_LIST: SignMeta[] = [
     label: 'Cardinal',
     plural: 'Cardinals',
     shortDesc: 'A bright reminder of love nearby',
-    accent: '#b8292f',
-    bgTint: '#fbeceb',
+    accent: '#a92228',
+    bgTint: '#faf5f3',
     emoji: '❤️',
   },
   {
@@ -123,8 +123,8 @@ export const SIGNS_LIST: SignMeta[] = [
     label: 'Rainbow',
     plural: 'Rainbows',
     shortDesc: 'Light appearing after the storm',
-    accent: '#2c7a7b',
-    bgTint: '#e8f5f3',
+    accent: '#1f6466',
+    bgTint: '#f2f8f7',
     emoji: '🌈',
   },
   {
@@ -132,8 +132,8 @@ export const SIGNS_LIST: SignMeta[] = [
     label: 'Fox',
     plural: 'Foxes',
     shortDesc: 'Gentle presence in unexpected moments',
-    accent: '#c05621',
-    bgTint: '#fbf0e8',
+    accent: '#9a3f14',
+    bgTint: '#fbf4ee',
     emoji: '🦊',
   },
 ];
@@ -167,7 +167,7 @@ export const SUPPORT_GUIDES: SupportGuide[] = [
       'Ask your care team about bereavement support coordinators, memory boxes, and follow-up visits.',
       'Give yourself permission to grieve in your own way; partners and family members often grieve differently and on different timelines.',
     ],
-    note: 'Curated support hotlines and national bereavement organizations will be reviewed and linked here before full public launch.',
+    note: 'If you need someone to talk to right now, free 24/7 support is available via Postpartum Support International (call or text 1-800-944-4773) or the 988 Lifeline (call or text 988).',
   },
   {
     id: 'supporting-someone',
@@ -180,7 +180,7 @@ export const SUPPORT_GUIDES: SupportGuide[] = [
       'Offer specific, low-pressure help (dropping off a meal, running an errand, handling a phone call) rather than asking them to coordinate.',
       'Keep checking in weeks and months later, especially around due dates, holidays, and anniversaries.',
     ],
-    note: 'Printable family-and-friend guidance sheets are planned as Noah’s Crew expands its resource library.',
+    note: 'Even a brief message like “Thinking of you and your baby today—no need to reply” means more than you may realize.',
   },
   {
     id: 'grief-remembrance',
@@ -191,9 +191,41 @@ export const SUPPORT_GUIDES: SupportGuide[] = [
     details: [
       'Create a quiet ritual on meaningful dates—lighting a candle, visiting water, or writing a letter.',
       'Notice the small symbols that connect you to your baby and share them whenever it brings peace.',
-      'Connect with peer support circles when you feel ready, knowing it is okay to step back anytime.',
+      'Connect with peer support circles or visit a local wind phone or memorial garden whenever you feel ready.',
     ],
-    note: 'Peer support directories and remembrance event listings will be finalized with trusted partners.',
+    note: 'There is no timeline for remembrance—honor your child in whatever way brings comfort to your family.',
+  },
+];
+
+export interface CrisisLifeline {
+  id: string;
+  name: string;
+  actionLabel: string;
+  href: string;
+  description: string;
+}
+
+export const CRISIS_LIFELINES: CrisisLifeline[] = [
+  {
+    id: 'psi',
+    name: 'Postpartum Support International',
+    actionLabel: 'Call or text 1-800-944-4773',
+    href: 'tel:18009444773',
+    description: 'Free, confidential perinatal loss & mental health helpline (English & Spanish).',
+  },
+  {
+    id: '988',
+    name: '988 Suicide & Crisis Lifeline',
+    actionLabel: 'Call or text 988',
+    href: 'tel:988',
+    description: 'Free, 24/7 confidential support when grief feels overwhelming.',
+  },
+  {
+    id: 'star-legacy',
+    name: 'Star Legacy Foundation',
+    actionLabel: 'Call 855-332-2442',
+    href: 'tel:8553322442',
+    description: 'Dedicated stillbirth & pregnancy loss family support line and virtual groups.',
   },
 ];
 
@@ -215,19 +247,19 @@ export const AWARENESS_TOPICS: AwarenessTopic[] = [
     keyPoints: [
       'Stillbirth can occur before or during labor and affects families from every background.',
       'Clear, empathetic language helps families feel respected and heard in clinical settings.',
-      'Reviewed medical definitions and trusted clinical links will be added ahead of full launch.',
+      'Open community dialogue helps expectant families feel empowered to ask questions and speak up about changes in fetal movement.',
     ],
   },
   {
     id: 'facts',
     title: 'Facts and statistics',
-    subtitle: 'Reliable, carefully sourced information',
+    subtitle: 'Why visibility and research matter',
     overview:
-      'Stillbirth happens far more often than most people realize, yet stigma and silence often keep families from knowing how many others walk a similar road.',
+      'Stillbirth happens far more often than most people realize—affecting roughly 1 in 175 births in the United States—yet silence often leaves grieving families feeling isolated.',
     keyPoints: [
-      'All statistics published on Noah’s Crew will cite vetted public-health and clinical sources.',
-      'Sharing accurate data helps advocate for better prenatal monitoring and family care.',
-      'We are compiling reviewed citations with trusted maternal-health organizations.',
+      'Every year, thousands of families across the U.S. experience the sudden loss of a baby to stillbirth.',
+      'Raising public awareness helps advocate for improved prenatal monitoring and bereavement standards of care.',
+      'Families deserve transparent answers, compassionate follow-up, and continued investment in maternal-fetal research.',
     ],
   },
   {
@@ -235,11 +267,11 @@ export const AWARENESS_TOPICS: AwarenessTopic[] = [
     title: 'Research and prevention',
     subtitle: 'Current evidence and initiatives',
     overview:
-      'Dedicated researchers, clinicians, and parent advocates are working to better understand placental health, fetal movement awareness, and preventable causes of stillbirth.',
+      'Dedicated researchers, clinicians, and parent advocates are working to better understand placental health, fetal movement tracking, and preventable causes of stillbirth.',
     keyPoints: [
-      'Highlighting evidence-based prenatal awareness tools and maternal care initiatives.',
-      'Supporting conversations between expectant families and their providers.',
-      'Direct links to peer-reviewed research foundations will be reviewed prior to launch.',
+      'Paying attention to changes in a baby’s movement patterns during the third trimester is an important conversation to have with your provider.',
+      'Ongoing placental and maternal-health research aims to identify risks earlier in pregnancy.',
+      'Noah’s Crew supports awareness efforts that bring evidence-based education to expectant parents and care teams.',
     ],
   },
   {
@@ -249,9 +281,9 @@ export const AWARENESS_TOPICS: AwarenessTopic[] = [
     overview:
       'Open, compassionate conversations replace isolation with community. Sharing stories, remembrance dates, and reliable information makes stillbirth visible.',
     keyPoints: [
-      'October is Pregnancy and Infant Loss Awareness Month, including the Wave of Light on October 15.',
+      'October is Pregnancy and Infant Loss Awareness Month, including the global Wave of Light on October 15.',
       'Sharing Signs of Noah invites friends and neighbors into gentle remembrance year-round.',
-      'Upcoming Noah’s Crew awareness walks and community drives will be posted here.',
+      'Follow our Recent News & Events section and Instagram pages for upcoming community walks and drives.',
     ],
   },
 ];

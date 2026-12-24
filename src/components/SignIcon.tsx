@@ -4,39 +4,45 @@ import type { SignType } from '../types';
 interface SignIconProps {
   type: SignType;
   size?: number;
+  decorative?: boolean;
 }
 
-export function SignIcon({ type, size = 48 }: SignIconProps) {
-  if (type === 'cardinal') {
-    const imgSize = Math.round(size * 1.18);
-    return (
-      <img
-        src="/images/cardinal-sign.jpg"
-        alt="Red Northern Cardinal"
-        className="cardinal-sign-img"
-        style={{
-          width: `${imgSize}px`,
-          height: `${imgSize}px`,
-        }}
-      />
-    );
-  }
+const SIGN_ART: Record<SignType, { src: string; alt: string }> = {
+  whale: {
+    src: '/images/whale-sign.jpg',
+    alt: 'Watercolor illustration of a gentle blue whale',
+  },
+  teddy_bear: {
+    src: '/images/teddy-bear-sign.jpg',
+    alt: 'Watercolor illustration of a soft cream teddy bear',
+  },
+  cardinal: {
+    src: '/images/cardinal-sign.jpg',
+    alt: 'Watercolor illustration of a red northern cardinal',
+  },
+  rainbow: {
+    src: '/images/rainbow-sign.jpg',
+    alt: 'Watercolor illustration of a pastel rainbow with clouds',
+  },
+  fox: {
+    src: '/images/fox-sign.jpg',
+    alt: 'Watercolor illustration of a gentle curled red fox',
+  },
+};
 
-  const emojiMap: Record<Exclude<SignType, 'cardinal'>, { char: string; label: string }> = {
-    whale: { char: '🐋', label: 'Whale' },
-    teddy_bear: { char: '🧸', label: 'Teddy bear' },
-    rainbow: { char: '🌈', label: 'Rainbow' },
-    fox: { char: '🦊', label: 'Fox' },
-  };
-
-  const item = emojiMap[type];
+export function SignIcon({ type, size = 48, decorative = false }: SignIconProps) {
+  const art = SIGN_ART[type];
+  const imgSize = Math.round(size * 1.24);
   return (
-    <span
-      role="img"
-      aria-label={item.label}
-      style={{ fontSize: `${Math.round(size * 0.86)}px`, lineHeight: 1 }}
-    >
-      {item.char}
-    </span>
+    <img
+      src={art.src}
+      alt={decorative ? '' : art.alt}
+      aria-hidden={decorative ? true : undefined}
+      className="sign-watercolor-img"
+      style={{
+        width: `${imgSize}px`,
+        height: `${imgSize}px`,
+      }}
+    />
   );
 }

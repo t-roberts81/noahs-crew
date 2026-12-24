@@ -44,6 +44,7 @@ export function SignsMap({
   const mapId = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID';
   const [selected, setSelected] = useState<PositionedSighting | null>(null);
   const [mapsError, setMapsError] = useState<string | null>(null);
+  const [mapLoaded, setMapLoaded] = useState(false);
 
   useEffect(() => {
     const win = window as unknown as { gm_authFailure?: () => void };
@@ -63,7 +64,6 @@ export function SignsMap({
     return sightings.filter((item) => item.signType === activeFilter);
   }, [sightings, activeFilter]);
 
-  // Gently offset overlapping pins from the same city so every sighting stays clickable
   const positionedSightings = useMemo<PositionedSighting[]>(() => {
     const groups = new globalThis.Map<string, Sighting[]>();
     for (const s of filteredSightings) {
@@ -83,7 +83,7 @@ export function SignsMap({
           });
           return;
         }
-        const angle = index * 2.39996; // golden angle in radians
+        const angle = index * 2.39996;
         const radius = 0.008 * Math.sqrt(index + 1);
         result.push({
           sighting,
@@ -103,6 +103,8 @@ export function SignsMap({
     }
   }, [filteredSightings, selected]);
 
+  const showCounts = sightings.length > 0;
+
   return (
     <div className="map-panel" id="signs-map-panel">
       <div className="map-top">
@@ -112,7 +114,7 @@ export function SignsMap({
           <p className="note map-subtitle">
             {filteredSightings.length > 0
               ? `Showing ${filteredSightings.length} ${
-                  filteredSightings.length === 1 ? 'sighting' : 'sightings'
+                  filteredSightings.length === 1 ? 'sign' : 'signs'
                 } shared by Noah’s Crew around the world.`
               : 'Signs of Noah shared below appear automatically on our live community map.'}
           </p>
@@ -120,7 +122,7 @@ export function SignsMap({
 
         <div className="map-top-actions">
           <a className="btn" href="#share-sign">
-            Share your sighting
+            Share a Sign
           </a>
         </div>
       </div>
@@ -128,10 +130,11 @@ export function SignsMap({
       <div className="map-filter-bar" role="toolbar" aria-label="Filter Signs of Noah on map">
         <button
           type="button"
+          aria-pressed={activeFilter === 'all'}
           className={`filter-chip ${activeFilter === 'all' ? 'active' : ''}`}
           onClick={() => onFilterChange('all')}
         >
-          All signs ({sightings.length})
+          {showCounts ? `All signs (${sightings.length})` : 'All signs'}
         </button>
         {SIGNS_LIST.map((sign) => {
           const count = sightings.filter((s) => s.signType === sign.id).length;
@@ -139,15 +142,14 @@ export function SignsMap({
             <button
               key={sign.id}
               type="button"
+              aria-pressed={activeFilter === sign.id}
               className={`filter-chip ${activeFilter === sign.id ? 'active' : ''}`}
               onClick={() => onFilterChange(sign.id)}
             >
               <span className="filter-chip-icon">
-                <SignIcon type={sign.id} size={18} />
+                <SignIcon type={sign.id} size={18} decorative />
               </span>
-              <span>
-                {sign.plural} ({count})
-              </span>
+              <span>{showCounts ? `${sign.plural} (${count})` : sign.plural}</span>
             </button>
           );
         })}
@@ -160,7 +162,17 @@ export function SignsMap({
             'Google Maps is not configured for this environment yet. You can still share a sign using the form below.'}
         </div>
       ) : (
-        <APIProvider apiKey={apiKey} language="en" region="US">
+        <APIProvider
+          apiKey={apiKey}
+          language="en"
+          region="US"
+          onLoad={() => setMapLoaded(true)}
+          onError={() =>
+            setMapsError(
+              'The interactive map could not load on this network. You can still share a Sign of Noah below.'
+            )
+          }
+        >
           <div className="map-canvas-wrap">
             <GoogleMap
               defaultCenter={DEFAULT_CENTER}
@@ -190,7 +202,7 @@ export function SignsMap({
                       className={`custom-map-pin ${isSelected ? 'selected' : ''}`}
                       style={{ borderColor: meta.accent }}
                     >
-                      <SignIcon type={sighting.signType} size={22} />
+                      <SignIcon type={sighting.signType} size={22} decorative />
                     </div>
                   </AdvancedMarker>
                 );
@@ -211,7 +223,7 @@ export function SignsMap({
                           color: SIGN_BY_ID[selected.sighting.signType].accent,
                         }}
                       >
-                        <SignIcon type={selected.sighting.signType} size={18} />
+                        <SignIcon type={selected.sighting.signType} size={18} decorative />
                         {SIGN_BY_ID[selected.sighting.signType].label}
                       </span>
                       {selected.sighting.sightingDate && (
@@ -240,9 +252,15 @@ export function SignsMap({
               )}
             </GoogleMap>
 
-            {filteredSightings.length === 0 && (
+            {!mapLoaded && (
+              <div className="map-loading-hint" role="status">
+                Loading community map…
+              </div>
+            )}
+
+            {mapLoaded && filteredSightings.length === 0 && (
               <div className="map-empty-pill">
-                No {activeFilter === 'all' ? 'sightings' : SIGN_BY_ID[activeFilter].plural.toLowerCase()} shared yet — be the first to add a moment below.
+                No {activeFilter === 'all' ? 'signs' : SIGN_BY_ID[activeFilter].plural.toLowerCase()} shared yet — be the first to add a moment below.
               </div>
             )}
           </div>

@@ -5,6 +5,7 @@ import {
   type NewsPost,
 } from '../types';
 import { trackEvent } from '../utils/analytics';
+import { useDialogAccessibility } from '../utils/useDialogAccessibility';
 
 interface RecentNewsSectionProps {
   posts: NewsPost[];
@@ -43,6 +44,7 @@ export function RecentNewsSection({
 }: RecentNewsSectionProps) {
   const [categoryFilter, setCategoryFilter] = useState<NewsCategory | 'all'>('all');
   const [activePost, setActivePost] = useState<NewsPost | null>(null);
+  const modalRef = useDialogAccessibility(Boolean(activePost), () => setActivePost(null));
 
   const filteredPosts = useMemo(() => {
     if (categoryFilter === 'all') return posts;
@@ -92,33 +94,50 @@ export function RecentNewsSection({
           )}
         </div>
 
-        <div className="news-filter-bar" role="toolbar" aria-label="Filter recent news">
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              className={`filter-chip ${categoryFilter === cat.id ? 'active' : ''}`}
-              onClick={() => setCategoryFilter(cat.id)}
-            >
-              {cat.label} ({cat.count})
-            </button>
-          ))}
-        </div>
+        {posts.length > 0 && (
+          <div className="news-filter-bar" role="toolbar" aria-label="Filter recent news">
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                aria-pressed={categoryFilter === cat.id}
+                className={`filter-chip ${categoryFilter === cat.id ? 'active' : ''}`}
+                onClick={() => setCategoryFilter(cat.id)}
+              >
+                {cat.label} ({cat.count})
+              </button>
+            ))}
+          </div>
+        )}
 
         {filteredPosts.length === 0 ? (
           <div className="news-empty-card">
             <div className="news-empty-icon" aria-hidden="true">
-              📰
+              <svg
+                viewBox="0 0 24 24"
+                width="28"
+                height="28"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" />
+                <path d="M18 14h-8" />
+                <path d="M15 18h-5" />
+                <path d="M10 6h8v4h-8V6Z" />
+              </svg>
             </div>
             <h3>
               {posts.length === 0
-                ? 'Stories, updates, and upcoming events are on the way'
+                ? 'Community updates & events coming soon'
                 : 'No posts in this category yet'}
             </h3>
             <p>
               {posts.length === 0
-                ? 'This is where Noah’s Crew will share community news, family stories, photos, and upcoming remembrance walks or awareness gatherings.'
-                : 'Check back soon or explore all posts to see the latest from Noah’s Crew.'}
+                ? 'This is where Noah’s Crew shares community updates, family stories, photos, and upcoming remembrance walks or awareness gatherings.'
+                : 'Check back soon or view all posts to see the latest from Noah’s Crew.'}
             </p>
             <div className="news-empty-actions">
               {posts.length > 0 && (
@@ -130,13 +149,24 @@ export function RecentNewsSection({
                   View all posts
                 </button>
               )}
-              <button
-                type="button"
-                className="btn small"
-                onClick={onOpenNewsComposer}
-              >
-                {isAdmin ? 'Write first post' : 'Crew organizers: Sign in to post'}
-              </button>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={onOpenNewsComposer}
+                >
+                  Write first post
+                </button>
+              ) : (
+                <a
+                  className="btn secondary small"
+                  href="https://www.instagram.com/noahscrewresearchandsupport/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Follow Noah’s Crew on Instagram <span aria-hidden="true">↗</span>
+                </a>
+              )}
             </div>
           </div>
         ) : (
@@ -187,7 +217,9 @@ export function RecentNewsSection({
                     <h3>{post.title}</h3>
 
                     {post.eventLocation && (
-                      <p className="news-location">📍 {post.eventLocation}</p>
+                      <p className="news-location">
+                        <span aria-hidden="true">📍</span> {post.eventLocation}
+                      </p>
                     )}
 
                     <p className="news-summary">{post.summary}</p>
@@ -222,7 +254,12 @@ export function RecentNewsSection({
           aria-label={activePost.title}
           onClick={() => setActivePost(null)}
         >
-          <div className="story-modal news-reader-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            ref={modalRef}
+            tabIndex={-1}
+            className="story-modal news-reader-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="drawer-header">
               <div>
                 <div className="news-card-meta" style={{ marginBottom: '6px' }}>

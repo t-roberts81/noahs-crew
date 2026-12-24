@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import {
@@ -14,10 +14,12 @@ import { trackEvent } from '../utils/analytics';
 
 interface ContactSectionProps {
   user: User | null;
+  presetTopic?: InquiryTopic;
+  presetNonce?: number;
 }
 
-export function ContactSection({ user }: ContactSectionProps) {
-  const [topic, setTopic] = useState<InquiryTopic>('general');
+export function ContactSection({ user, presetTopic, presetNonce }: ContactSectionProps) {
+  const [topic, setTopic] = useState<InquiryTopic>(presetTopic || 'general');
   const [name, setName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -25,6 +27,12 @@ export function ContactSection({ user }: ContactSectionProps) {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [needsStandaloneTab, setNeedsStandaloneTab] = useState(false);
+
+  useEffect(() => {
+    if (presetTopic) {
+      setTopic(presetTopic);
+    }
+  }, [presetTopic, presetNonce]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -98,21 +106,21 @@ export function ContactSection({ user }: ContactSectionProps) {
   };
 
   return (
-    <section id="contact">
+    <section id="contact" className="section">
       <div className="container">
         <div className="contact-split">
           <div className="contact-intro">
             <div className="kicker">Connect with us</div>
             <h2>We’re glad you’re here.</h2>
             <p className="lead">
-              Questions about Noah’s Crew, family resources, volunteering, or community partnerships?
-              Send us a private note and we’ll respond with care.
+              Questions about Noah’s Crew, family resources, sibling care packages, apparel, or
+              volunteering? Send us a private note and we’ll respond with care.
             </p>
             <div className="contact-email-card">
-              <span className="contact-email-label">Official organization email</span>
+              <span className="contact-email-label">Personal, private care</span>
               <p className="note" style={{ margin: '6px 0 0' }}>
-                Direct email link for <strong>noahs-crew.org</strong> will be added once confirmed.
-                In the meantime, messages sent through this form go straight to the Noah’s Crew team.
+                Every note sent through this form is read personally by Noah’s family and kept
+                strictly private. You can also reach out to us anytime on Instagram.
               </p>
             </div>
           </div>
@@ -139,9 +147,9 @@ export function ContactSection({ user }: ContactSectionProps) {
                   value={topic}
                   onChange={(e) => setTopic(e.target.value as InquiryTopic)}
                 >
-                  <option value="general">General question</option>
+                  <option value="general">General question / apparel &amp; wish list updates</option>
                   <option value="resources">Family support &amp; resources</option>
-                  <option value="volunteer">Volunteering &amp; events</option>
+                  <option value="volunteer">Volunteering &amp; care packages</option>
                   <option value="partnership">Community partnership</option>
                 </select>
               </div>
@@ -183,6 +191,11 @@ export function ContactSection({ user }: ContactSectionProps) {
                     ? 'Send private message'
                     : 'Sign in with Google & send message'}
                 </button>
+                {!user && (
+                  <p className="note" style={{ marginTop: '8px', marginBottom: 0 }}>
+                    You’ll be asked to sign in with Google to help keep our inbox free of spam.
+                  </p>
+                )}
               </div>
             </div>
 

@@ -4,12 +4,14 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, isAdminUser, OperationType } from './firebase';
 import {
   AWARENESS_TOPICS,
+  CRISIS_LIFELINES,
   HELPFUL_RESOURCES,
   NOAHS_WIND_PHONE_URL,
   SIGNS_LIST,
   SUPPORT_GUIDES,
   SUPPORT_US_LINKS,
   type AwarenessTopic,
+  type InquiryTopic,
   type NewsPost,
   type Sighting,
   type SignType,
@@ -22,6 +24,7 @@ import { ModerationDrawer, type AdminTab } from './components/ModerationDrawer';
 import { RecentNewsSection } from './components/RecentNewsSection';
 import { ContactSection } from './components/ContactSection';
 import { trackEvent } from './utils/analytics';
+import { useDialogAccessibility } from './utils/useDialogAccessibility';
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -31,17 +34,29 @@ export default function App() {
   const [storyModalOpen, setStoryModalOpen] = useState(false);
   const [activeGuide, setActiveGuide] = useState<SupportGuide | null>(null);
   const [activeTopic, setActiveTopic] = useState<AwarenessTopic>(AWARENESS_TOPICS[0]);
+  const [contactPresetTopic, setContactPresetTopic] = useState<InquiryTopic>('general');
+  const [contactPresetNonce, setContactPresetNonce] = useState(0);
 
   const [approvedSightings, setApprovedSightings] = useState<Sighting[]>([]);
   const [publishedNews, setPublishedNews] = useState<NewsPost[]>([]);
   const [activeFilter, setActiveFilter] = useState<SignType | 'all'>('all');
   const [copiedShare, setCopiedShare] = useState(false);
 
+  const storyModalRef = useDialogAccessibility(storyModalOpen, () => setStoryModalOpen(false));
+  const guideModalRef = useDialogAccessibility(Boolean(activeGuide), () => setActiveGuide(null));
+
   const isAdmin = isAdminUser(user);
 
   const openPortal = (tab: AdminTab = 'map') => {
     setDrawerTab(tab);
     setDrawerOpen(true);
+  };
+
+  const jumpToContactWithTopic = (topic: InquiryTopic) => {
+    setContactPresetTopic(topic);
+    setContactPresetNonce((prev) => prev + 1);
+    const contactEl = document.getElementById('contact');
+    contactEl?.scrollIntoView({ behavior: 'smooth' });
   };
 
   // Track Firebase Auth state
@@ -137,6 +152,10 @@ export default function App() {
 
   return (
     <div className="site-shell">
+      <a className="skip-link" href="#home">
+        Skip to main content
+      </a>
+
       <header className="site-header">
         <div className="container nav-bar">
           <a className="brand" href="#home" aria-label="Noah's Crew home">
@@ -157,54 +176,63 @@ export default function App() {
             className="menu-toggle"
             aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
             aria-expanded={menuOpen}
+            aria-controls="navigation"
             onClick={() => setMenuOpen((prev) => !prev)}
           >
             {menuOpen ? '✕' : '☰'}
           </button>
 
-          <nav id="navigation" className={menuOpen ? 'open' : ''}>
-            <a href="#mission" onClick={() => setMenuOpen(false)}>
-              Our Mission
+          <nav id="navigation" aria-label="Primary" className={menuOpen ? 'open' : ''}>
+            <a href="#story" onClick={() => setMenuOpen(false)}>
+              Noah’s Story
             </a>
             <a href="#signs" onClick={() => setMenuOpen(false)}>
               Signs of Noah
             </a>
-            <a href="#story" onClick={() => setMenuOpen(false)}>
-              Noah’s Story
-            </a>
-            <a href="#news" onClick={() => setMenuOpen(false)}>
-              Recent News
+            <a href="#wind-phone" onClick={() => setMenuOpen(false)}>
+              Wind Phone
             </a>
             <a href="#support" onClick={() => setMenuOpen(false)}>
-              Support
+              Family Support
             </a>
             <a href="#awareness" onClick={() => setMenuOpen(false)}>
               Awareness
             </a>
             <a href="#support-us" onClick={() => setMenuOpen(false)}>
-              Support Us
+              Get Involved
             </a>
-            <button
-              type="button"
-              className="nav-account-mobile"
-              onClick={() => {
-                setMenuOpen(false);
-                openPortal('map');
-              }}
+            <a
+              className="btn small nav-cta-mobile"
+              href="#share-sign"
+              onClick={() => setMenuOpen(false)}
             >
-              {isAdmin ? 'Crew Portal' : user ? 'My Signs' : 'Crew Sign In'}
-            </button>
+              Share a Sign
+            </a>
+            {user && (
+              <button
+                type="button"
+                className="nav-account-mobile"
+                onClick={() => {
+                  setMenuOpen(false);
+                  openPortal('map');
+                }}
+              >
+                {isAdmin ? 'Crew Portal' : 'My Signs'}
+              </button>
+            )}
           </nav>
 
           <div className="nav-right">
-            <button
-              type="button"
-              className="btn secondary small nav-portal-btn"
-              onClick={() => openPortal('map')}
-              id="open-portal-btn"
-            >
-              {isAdmin ? 'Crew Portal' : user ? 'My Signs' : 'Crew Sign In'}
-            </button>
+            {user && (
+              <button
+                type="button"
+                className="btn secondary small nav-portal-btn"
+                onClick={() => openPortal('map')}
+                id="open-portal-btn"
+              >
+                {isAdmin ? 'Crew Portal' : 'My Signs'}
+              </button>
+            )}
             <a className="btn small nav-cta" href="#share-sign">
               Share a Sign
             </a>
@@ -237,6 +265,10 @@ export default function App() {
                   Share a Sign of Noah
                 </a>
               </div>
+              <a className="hero-support-link" href="#support">
+                Navigating a recent loss? Find gentle support &amp; 24/7 resources{' '}
+                <span aria-hidden="true">→</span>
+              </a>
             </div>
           </div>
           <div className="hero-curve" aria-hidden="true" />
@@ -291,13 +323,14 @@ export default function App() {
                   <button
                     key={sign.id}
                     type="button"
+                    aria-pressed={isSelected}
                     className={`card symbol-card ${isSelected ? 'active' : ''}`}
                     onClick={() =>
                       setActiveFilter((prev) => (prev === sign.id ? 'all' : sign.id))
                     }
                   >
                     <div className="symbol" style={{ background: sign.bgTint }}>
-                      <SignIcon type={sign.id} size={50} />
+                      <SignIcon type={sign.id} size={56} decorative />
                     </div>
                     <h3>{sign.plural}</h3>
                     <p>{sign.shortDesc}</p>
@@ -414,10 +447,38 @@ export default function App() {
               </p>
             </div>
 
+            <div className="lifelines-bar" role="region" aria-label="Immediate 24/7 support">
+              <div className="lifelines-intro">
+                <div className="kicker">Immediate support</div>
+                <h3>If today feels especially heavy, someone is ready to listen.</h3>
+              </div>
+              <div className="lifelines-grid">
+                {CRISIS_LIFELINES.map((line) => (
+                  <a
+                    key={line.id}
+                    href={line.href}
+                    className="lifeline-card"
+                    onClick={() =>
+                      trackEvent('resource_click', {
+                        resource_id: line.id,
+                        resource_name: line.name,
+                      })
+                    }
+                  >
+                    <strong>{line.name}</strong>
+                    <span className="lifeline-number">{line.actionLabel}</span>
+                    <span className="lifeline-note">{line.description}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+
             <div className="grid three">
               {SUPPORT_GUIDES.map((guide) => (
                 <article key={guide.id} className="card support-card">
-                  <div className="symbol support-symbol">{guide.symbol}</div>
+                  <div className="symbol support-symbol" aria-hidden="true">
+                    {guide.symbol}
+                  </div>
                   <h3>{guide.title}</h3>
                   <p>{guide.summary}</p>
                   <button
@@ -472,7 +533,7 @@ export default function App() {
 
         <section id="awareness" className="section">
           <div className="container awareness-layout">
-            <div>
+            <div className="awareness-intro">
               <div className="kicker">Breaking the silence</div>
               <h2>Stillbirth awareness matters.</h2>
               <p className="lead">
@@ -482,19 +543,8 @@ export default function App() {
               <p className="body-copy">
                 This section shares clear, carefully sourced information about stillbirth,
                 prevention research, and community awareness initiatives. Educational materials and
-                clinical references will be reviewed with trusted medical organizations.
+                clinical references are reviewed alongside trusted medical organizations.
               </p>
-
-              <div className="awareness-detail-box" aria-live="polite">
-                <div className="kicker">{activeTopic.subtitle}</div>
-                <h3>{activeTopic.title}</h3>
-                <p>{activeTopic.overview}</p>
-                <ul>
-                  {activeTopic.keyPoints.map((pt) => (
-                    <li key={pt}>{pt}</li>
-                  ))}
-                </ul>
-              </div>
             </div>
 
             <div className="resource-list" role="tablist" aria-label="Stillbirth awareness topics">
@@ -503,9 +553,11 @@ export default function App() {
                 return (
                   <button
                     key={topic.id}
+                    id={`awareness-tab-${topic.id}`}
                     type="button"
                     role="tab"
                     aria-selected={selected}
+                    aria-controls="awareness-tabpanel"
                     className={`resource-btn ${selected ? 'active' : ''}`}
                     onClick={() => setActiveTopic(topic)}
                   >
@@ -514,6 +566,23 @@ export default function App() {
                   </button>
                 );
               })}
+            </div>
+
+            <div
+              id="awareness-tabpanel"
+              role="tabpanel"
+              aria-labelledby={`awareness-tab-${activeTopic.id}`}
+              className="awareness-detail-box"
+              aria-live="polite"
+            >
+              <div className="kicker">{activeTopic.subtitle}</div>
+              <h3>{activeTopic.title}</h3>
+              <p>{activeTopic.overview}</p>
+              <ul>
+                {activeTopic.keyPoints.map((pt) => (
+                  <li key={pt}>{pt}</li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>
@@ -532,9 +601,11 @@ export default function App() {
             <div className="grid two support-us-featured">
               <article className="card support-us-card">
                 <div className="support-us-top">
-                  <div className="symbol support-us-symbol">👕</div>
+                  <div className="symbol support-us-symbol" aria-hidden="true">
+                    👕
+                  </div>
                   <span className="tbd-badge">
-                    {SUPPORT_US_LINKS.apparelShopUrl ? 'Shop open' : 'Store link coming soon'}
+                    {SUPPORT_US_LINKS.apparelShopUrl ? 'Shop open' : 'Launching soon'}
                   </span>
                 </div>
                 <h3>Noah’s Crew Apparel</h3>
@@ -554,28 +625,29 @@ export default function App() {
                       Shop Noah’s Crew Apparel <span aria-hidden="true">↗</span>
                     </a>
                   ) : (
-                    <>
-                      <button type="button" className="btn" disabled>
-                        Shop Noah’s Crew Apparel (Link TBD)
-                      </button>
-                      <a className="text-link" href="#contact" style={{ marginTop: 0 }}>
-                        Ask to be notified <span aria-hidden="true">→</span>
-                      </a>
-                    </>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => jumpToContactWithTopic('general')}
+                    >
+                      Get notified when apparel launches <span aria-hidden="true">→</span>
+                    </button>
                   )}
                 </div>
               </article>
 
               <article className="card support-us-card">
                 <div className="support-us-top">
-                  <div className="symbol support-us-symbol">🎁</div>
+                  <div className="symbol support-us-symbol" aria-hidden="true">
+                    🎁
+                  </div>
                   <span className="tbd-badge">
                     {SUPPORT_US_LINKS.siblingWishlistUrl
                       ? 'Wish list live'
-                      : 'Amazon Wish List link coming soon'}
+                      : 'Amazon Wish List coming soon'}
                   </span>
                 </div>
-                <h3>Sibling Care Packages — Amazon Wish List</h3>
+                <h3>Sibling Care Packages</h3>
                 <p>
                   Big brothers and big sisters grieve deeply, too. Purchase comfort items,
                   storybooks, and keepsakes from our Amazon Wish List to help us assemble sibling
@@ -592,14 +664,13 @@ export default function App() {
                       View Amazon Wish List <span aria-hidden="true">↗</span>
                     </a>
                   ) : (
-                    <>
-                      <button type="button" className="btn" disabled>
-                        Amazon Wish List (Link TBD)
-                      </button>
-                      <a className="text-link" href="#contact" style={{ marginTop: 0 }}>
-                        Donate items or inquire <span aria-hidden="true">→</span>
-                      </a>
-                    </>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => jumpToContactWithTopic('volunteer')}
+                    >
+                      Ask how to gift care package items <span aria-hidden="true">→</span>
+                    </button>
                   )}
                 </div>
               </article>
@@ -640,9 +711,14 @@ export default function App() {
                       Connect with us about sibling care package drives, community remembrance
                       events, and local partnerships.
                     </p>
-                    <a className="text-link" href="#contact" style={{ marginTop: '12px' }}>
+                    <button
+                      type="button"
+                      className="text-link button-link"
+                      onClick={() => jumpToContactWithTopic('partnership')}
+                      style={{ marginTop: '12px' }}
+                    >
                       Reach out to partner <span aria-hidden="true">→</span>
-                    </a>
+                    </button>
                   </div>
                 </div>
               </article>
@@ -666,7 +742,11 @@ export default function App() {
           </div>
         </section>
 
-        <ContactSection user={user} />
+        <ContactSection
+          user={user}
+          presetTopic={contactPresetTopic}
+          presetNonce={contactPresetNonce}
+        />
       </main>
 
       <footer className="site-footer">
@@ -800,6 +880,14 @@ export default function App() {
               <a href="#support-us">Support Us</a>
               <a href="#share-sign">Share a Sign</a>
               <a href="#contact">Contact Us</a>
+              <button
+                type="button"
+                className="footer-admin-btn"
+                id="open-portal-footer-btn"
+                onClick={() => openPortal('map')}
+              >
+                {isAdmin ? 'Crew Admin Portal' : user ? 'My Shared Signs' : 'Organizer Sign In'}
+              </button>
             </div>
           </div>
 
@@ -844,7 +932,12 @@ export default function App() {
           aria-label="Noah's Story"
           onClick={() => setStoryModalOpen(false)}
         >
-          <div className="story-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="story-modal"
+            ref={storyModalRef}
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="drawer-header">
               <div>
                 <div className="kicker">December 12, 2024</div>
@@ -875,10 +968,10 @@ export default function App() {
                 small reminders around us—a whale, a teddy bear, a red cardinal, a rainbow, or a
                 fox—would keep our community connected across miles.
               </p>
-              <div className="disclaimer">
-                <strong>Family space ready:</strong> This tribute is prepared for Noah’s full story
-                in his family’s own words and photographs whenever you are ready to add them.
-              </div>
+              <p>
+                Whether you are here to leave a Sign of Noah, visit Noah’s Wind Phone in Uxbridge,
+                or find gentle support on a hard day, thank you for carrying Noah’s memory with us.
+              </p>
             </div>
           </div>
         </div>
@@ -892,12 +985,17 @@ export default function App() {
           aria-label={activeGuide.title}
           onClick={() => setActiveGuide(null)}
         >
-          <div className="story-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="story-modal"
+            ref={guideModalRef}
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="drawer-header">
               <div>
                 <div className="kicker">Support &amp; Resources</div>
                 <h3>
-                  {activeGuide.symbol} {activeGuide.title}
+                  <span aria-hidden="true">{activeGuide.symbol}</span> {activeGuide.title}
                 </h3>
               </div>
               <button
