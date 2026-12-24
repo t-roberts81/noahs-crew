@@ -729,6 +729,31 @@ export default function App() {
                 love, remembrance, and steady connection.
               </p>
               <p className="footer-domain">noahs-crew.org</p>
+              <a
+                href="https://www.instagram.com/always_my_noah_bear"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-social-link"
+                aria-label="Follow Noah's Crew on Instagram (@always_my_noah_bear)"
+                id="footer-instagram-link"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="2.5" y="2.5" width="19" height="19" rx="5" ry="5" />
+                  <circle cx="12" cy="12" r="4.2" />
+                  <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                </svg>
+                <span>@always_my_noah_bear</span>
+              </a>
             </div>
 
             <div>
