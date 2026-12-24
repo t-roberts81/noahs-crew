@@ -12,6 +12,7 @@ import {
 import { SIGNS_LIST, type SignType } from '../types';
 import { SignIcon } from './SignIcon';
 import { resizeImageToDataUrl } from '../utils/imageResize';
+import { trackEvent } from '../utils/analytics';
 
 interface ShareSignFormProps {
   user: User | null;
@@ -169,6 +170,11 @@ export function ShareSignForm({ user, onSubmitted }: ShareSignFormProps) {
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, 'sightings');
       }
+
+      trackEvent('sign_shared', {
+        sign_type: signType,
+        has_photo: Boolean(photoDataUrl),
+      });
 
       setSignType('');
       setSightingDate('');

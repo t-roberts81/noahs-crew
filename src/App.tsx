@@ -21,6 +21,7 @@ import { ShareSignForm } from './components/ShareSignForm';
 import { ModerationDrawer, type AdminTab } from './components/ModerationDrawer';
 import { RecentNewsSection } from './components/RecentNewsSection';
 import { ContactSection } from './components/ContactSection';
+import { trackEvent } from './utils/analytics';
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -386,6 +387,7 @@ export default function App() {
                     target="_blank"
                     rel="noopener noreferrer"
                     id="noahs-wind-phone-link"
+                    onClick={() => trackEvent('wind_phone_click', { location: 'uxbridge_ma' })}
                   >
                     Visit Noah’s Wind Phone (Uxbridge, MA) <span aria-hidden="true">↗</span>
                   </a>
@@ -448,6 +450,12 @@ export default function App() {
                     rel="noopener noreferrer"
                     className="card helpful-resource-card"
                     id={`resource-${res.id}`}
+                    onClick={() =>
+                      trackEvent('resource_click', {
+                        resource_id: res.id,
+                        resource_name: res.name,
+                      })
+                    }
                   >
                     <span className="helpful-resource-tag">{res.tag}</span>
                     <h4>{res.name}</h4>
@@ -679,6 +687,7 @@ export default function App() {
                   className="footer-ig-item"
                   aria-label="Noah's Crew Research and Support on Instagram"
                   id="footer-instagram-crew"
+                  onClick={() => trackEvent('instagram_click', { account: 'noahs_crew' })}
                 >
                   <span className="footer-ig-badge">
                     <svg
@@ -729,6 +738,7 @@ export default function App() {
                   className="footer-ig-item"
                   aria-label="Remembering Noah on Instagram"
                   id="footer-instagram-noah"
+                  onClick={() => trackEvent('instagram_click', { account: 'remembering_noah' })}
                 >
                   <span className="footer-ig-badge">
                     <svg

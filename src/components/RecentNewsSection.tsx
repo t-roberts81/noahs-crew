@@ -4,6 +4,7 @@ import {
   type NewsCategory,
   type NewsPost,
 } from '../types';
+import { trackEvent } from '../utils/analytics';
 
 interface RecentNewsSectionProps {
   posts: NewsPost[];
@@ -194,7 +195,13 @@ export function RecentNewsSection({
                     <button
                       type="button"
                       className="text-link button-link"
-                      onClick={() => setActivePost(post)}
+                      onClick={() => {
+                        trackEvent('news_article_open', {
+                          category: post.category,
+                          post_title: post.title.slice(0, 80),
+                        });
+                        setActivePost(post);
+                      }}
                     >
                       Read full {post.category === 'event' ? 'details' : 'post'}{' '}
                       <span aria-hidden="true">→</span>

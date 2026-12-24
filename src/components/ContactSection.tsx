@@ -10,6 +10,7 @@ import {
   signInWithGoogle,
 } from '../firebase';
 import type { InquiryTopic } from '../types';
+import { trackEvent } from '../utils/analytics';
 
 interface ContactSectionProps {
   user: User | null;
@@ -73,6 +74,8 @@ export function ContactSection({ user }: ContactSectionProps) {
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, 'inquiries');
       }
+
+      trackEvent('contact_submitted', { topic });
 
       setName('');
       setContactEmail('');
