@@ -1,0 +1,210 @@
+import type { Timestamp } from 'firebase/firestore';
+
+export type SignType = 'whale' | 'teddy_bear' | 'cardinal' | 'rainbow' | 'fox';
+export type SightingStatus = 'pending' | 'approved' | 'declined';
+export type InquiryTopic = 'general' | 'volunteer' | 'partnership' | 'resources';
+export type InquiryStatus = 'new' | 'reviewed';
+
+export interface Sighting {
+  id: string;
+  signType: SignType;
+  sightingDate: string;
+  locationLabel: string;
+  lat: number;
+  lng: number;
+  story: string;
+  displayName: string;
+  photoDataUrl: string;
+  permissionGranted: boolean;
+  status: SightingStatus;
+  ownerId: string;
+  createdAt?: Timestamp | null;
+  reviewedAt?: Timestamp | null;
+}
+
+export interface Inquiry {
+  id: string;
+  topic: InquiryTopic;
+  name: string;
+  contactEmail: string;
+  message: string;
+  status: InquiryStatus;
+  ownerId: string;
+  createdAt?: Timestamp | null;
+}
+
+export interface SignMeta {
+  id: SignType;
+  label: string;
+  plural: string;
+  shortDesc: string;
+  accent: string;
+  bgTint: string;
+  emoji: string;
+}
+
+export const SIGNS_LIST: SignMeta[] = [
+  {
+    id: 'whale',
+    label: 'Whale',
+    plural: 'Whales',
+    shortDesc: 'Calm strength across deep water',
+    accent: '#1b5f8a',
+    bgTint: '#e7f2f9',
+    emoji: '🐋',
+  },
+  {
+    id: 'teddy_bear',
+    label: 'Teddy bear',
+    plural: 'Teddy bears',
+    shortDesc: 'Comfort, warmth, and closeness',
+    accent: '#8c6239',
+    bgTint: '#f7efe6',
+    emoji: '🧸',
+  },
+  {
+    id: 'cardinal',
+    label: 'Cardinal',
+    plural: 'Cardinals',
+    shortDesc: 'A bright reminder of love nearby',
+    accent: '#b8292f',
+    bgTint: '#fbeceb',
+    emoji: '❤️',
+  },
+  {
+    id: 'rainbow',
+    label: 'Rainbow',
+    plural: 'Rainbows',
+    shortDesc: 'Light appearing after the storm',
+    accent: '#2c7a7b',
+    bgTint: '#e8f5f3',
+    emoji: '🌈',
+  },
+  {
+    id: 'fox',
+    label: 'Fox',
+    plural: 'Foxes',
+    shortDesc: 'Gentle presence in unexpected moments',
+    accent: '#c05621',
+    bgTint: '#fbf0e8',
+    emoji: '🦊',
+  },
+];
+
+export const SIGN_BY_ID: Record<SignType, SignMeta> = SIGNS_LIST.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<SignType, SignMeta>
+);
+
+export interface SupportGuide {
+  id: string;
+  symbol: string;
+  title: string;
+  summary: string;
+  details: string[];
+  note: string;
+}
+
+export const SUPPORT_GUIDES: SupportGuide[] = [
+  {
+    id: 'bereaved-families',
+    symbol: '🤍',
+    title: 'For bereaved families',
+    summary:
+      'Starting points, practical guidance, and compassionate support options for families navigating stillbirth and pregnancy loss.',
+    details: [
+      'Take decisions one gentle hour at a time—you do not have to carry every detail today.',
+      'Ask your care team about bereavement support coordinators, memory boxes, and follow-up visits.',
+      'Give yourself permission to grieve in your own way; partners and family members often grieve differently and on different timelines.',
+    ],
+    note: 'Curated support hotlines and national bereavement organizations will be reviewed and linked here before full public launch.',
+  },
+  {
+    id: 'supporting-someone',
+    symbol: '🫶',
+    title: 'Supporting someone',
+    summary:
+      'Thoughtful ways partners, relatives, and friends can show up steadily for a grieving family without needing the perfect words.',
+    details: [
+      'Say their baby’s name out loud—hearing their child remembered is often a deep comfort.',
+      'Offer specific, low-pressure help (dropping off a meal, running an errand, handling a phone call) rather than asking them to coordinate.',
+      'Keep checking in weeks and months later, especially around due dates, holidays, and anniversaries.',
+    ],
+    note: 'Printable family-and-friend guidance sheets are planned as Noah’s Crew expands its resource library.',
+  },
+  {
+    id: 'grief-remembrance',
+    symbol: '🌿',
+    title: 'Grief and remembrance',
+    summary:
+      'Meaningful ideas for honoring a baby, preserving cherished memories, and finding caring community at your own pace.',
+    details: [
+      'Create a quiet ritual on meaningful dates—lighting a candle, visiting water, or writing a letter.',
+      'Notice the small symbols that connect you to your baby and share them whenever it brings peace.',
+      'Connect with peer support circles when you feel ready, knowing it is okay to step back anytime.',
+    ],
+    note: 'Peer support directories and remembrance event listings will be finalized with trusted partners.',
+  },
+];
+
+export interface AwarenessTopic {
+  id: string;
+  title: string;
+  subtitle: string;
+  overview: string;
+  keyPoints: string[];
+}
+
+export const AWARENESS_TOPICS: AwarenessTopic[] = [
+  {
+    id: 'understanding',
+    title: 'Understanding stillbirth',
+    subtitle: 'Definitions and compassionate context',
+    overview:
+      'In the United States, stillbirth is generally defined as the loss of a baby at or after 20 weeks of pregnancy. Behind every clinical definition is a loved child and a family forever changed.',
+    keyPoints: [
+      'Stillbirth can occur before or during labor and affects families from every background.',
+      'Clear, empathetic language helps families feel respected and heard in clinical settings.',
+      'Reviewed medical definitions and trusted clinical links will be added ahead of full launch.',
+    ],
+  },
+  {
+    id: 'facts',
+    title: 'Facts and statistics',
+    subtitle: 'Reliable, carefully sourced information',
+    overview:
+      'Stillbirth happens far more often than most people realize, yet stigma and silence often keep families from knowing how many others walk a similar road.',
+    keyPoints: [
+      'All statistics published on Noah’s Crew will cite vetted public-health and clinical sources.',
+      'Sharing accurate data helps advocate for better prenatal monitoring and family care.',
+      'We are compiling reviewed citations with trusted maternal-health organizations.',
+    ],
+  },
+  {
+    id: 'research',
+    title: 'Research and prevention',
+    subtitle: 'Current evidence and initiatives',
+    overview:
+      'Dedicated researchers, clinicians, and parent advocates are working to better understand placental health, fetal movement awareness, and preventable causes of stillbirth.',
+    keyPoints: [
+      'Highlighting evidence-based prenatal awareness tools and maternal care initiatives.',
+      'Supporting conversations between expectant families and their providers.',
+      'Direct links to peer-reviewed research foundations will be reviewed prior to launch.',
+    ],
+  },
+  {
+    id: 'campaigns',
+    title: 'Awareness campaigns',
+    subtitle: 'Ways to help break the silence',
+    overview:
+      'Open, compassionate conversations replace isolation with community. Sharing stories, remembrance dates, and reliable information makes stillbirth visible.',
+    keyPoints: [
+      'October is Pregnancy and Infant Loss Awareness Month, including the Wave of Light on October 15.',
+      'Sharing Signs of Noah invites friends and neighbors into gentle remembrance year-round.',
+      'Upcoming Noah’s Crew awareness walks and community drives will be posted here.',
+    ],
+  },
+];

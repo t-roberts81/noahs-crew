@@ -1,0 +1,678 @@
+import React, { useEffect, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { auth, db, handleFirestoreError, isAdminUser, OperationType } from './firebase';
+import {
+  AWARENESS_TOPICS,
+  SIGNS_LIST,
+  SUPPORT_GUIDES,
+  type AwarenessTopic,
+  type Sighting,
+  type SignType,
+  type SupportGuide,
+} from './types';
+import { SignIcon } from './components/SignIcon';
+import { SignsMap } from './components/SignsMap';
+import { ShareSignForm } from './components/ShareSignForm';
+import { ModerationDrawer } from './components/ModerationDrawer';
+import { ContactSection } from './components/ContactSection';
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [storyModalOpen, setStoryModalOpen] = useState(false);
+  const [activeGuide, setActiveGuide] = useState<SupportGuide | null>(null);
+  const [activeTopic, setActiveTopic] = useState<AwarenessTopic>(AWARENESS_TOPICS[0]);
+
+  const [approvedSightings, setApprovedSightings] = useState<Sighting[]>([]);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [activeFilter, setActiveFilter] = useState<SignType | 'all'>('all');
+  const [draftCoords, setDraftCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [pickMode, setPickMode] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  const isAdmin = isAdminUser(user);
+
+  // Track Firebase Auth state
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+    });
+    return () => unsub();
+  }, []);
+
+  // Publicly approved sightings stream (matches firestore.rules where status == 'approved')
+  useEffect(() => {
+    const approvedQ = query(
+      collection(db, 'sightings'),
+      where('status', '==', 'approved')
+    );
+    const unsub = onSnapshot(
+      approvedQ,
+      (snap) => {
+        const rows: Sighting[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<Sighting, 'id'>),
+        }));
+        rows.sort(
+          (a, b) =>
+            (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)
+        );
+        setApprovedSightings(rows);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'sightings');
+        } catch {
+          // logged via handleFirestoreError
+        }
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  // Admin-only pending badge counter gated strictly behind verified admin auth
+  useEffect(() => {
+    if (!isAdmin) {
+      setPendingCount(0);
+      return;
+    }
+    const pendingQ = query(
+      collection(db, 'sightings'),
+      where('status', '==', 'pending')
+    );
+    const unsub = onSnapshot(
+      pendingQ,
+      (snap) => setPendingCount(snap.size),
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'sightings');
+        } catch {
+          // logged
+        }
+      }
+    );
+    return () => unsub();
+  }, [isAdmin]);
+
+  const handleRequestPickOnMap = () => {
+    setPickMode(true);
+    const mapPanel = document.getElementById('signs-map-panel');
+    mapPanel?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const handleShareSite = async () => {
+    const shareUrl = 'https://noahs-crew.org/';
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "Noah's Crew",
+          text: "Remembering Noah, supporting families affected by stillbirth, and raising awareness.",
+          url: shareUrl,
+        });
+        return;
+      }
+    } catch {
+      // fall through to clipboard
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedShare(true);
+      setTimeout(() => setCopiedShare(false), 3000);
+    } catch {
+      setCopiedShare(false);
+    }
+  };
+
+  return (
+    <div className="site-shell">
+      <header className="site-header">
+        <div className="container nav-bar">
+          <a className="brand" href="#home" aria-label="Noah's Crew home">
+            {/* Swap public/images/noah-bear-emblem.jpg with the official Noah Bear logo anytime */}
+            <img
+              src="/images/noah-bear-emblem.jpg"
+              alt="Noah's Crew emblem"
+              className="brand-emblem"
+            />
+            <span className="brand-text">
+              Noah’s Crew
+              <small>REMEMBER • SUPPORT • AWARENESS</small>
+            </span>
+          </a>
+
+          <button
+            type="button"
+            className="menu-toggle"
+            aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+          >
+            {menuOpen ? '✕' : '☰'}
+          </button>
+
+          <nav id="navigation" className={menuOpen ? 'open' : ''}>
+            <a href="#mission" onClick={() => setMenuOpen(false)}>
+              Our Mission
+            </a>
+            <a href="#signs" onClick={() => setMenuOpen(false)}>
+              Signs of Noah
+            </a>
+            <a href="#story" onClick={() => setMenuOpen(false)}>
+              Noah’s Story
+            </a>
+            <a href="#support" onClick={() => setMenuOpen(false)}>
+              Support
+            </a>
+            <a href="#awareness" onClick={() => setMenuOpen(false)}>
+              Awareness
+            </a>
+            <a href="#involved" onClick={() => setMenuOpen(false)}>
+              Get Involved
+            </a>
+            <button
+              type="button"
+              className="nav-account-mobile"
+              onClick={() => {
+                setMenuOpen(false);
+                setDrawerOpen(true);
+              }}
+            >
+              {isAdmin
+                ? `Review Queue${pendingCount > 0 ? ` (${pendingCount})` : ''}`
+                : user
+                ? 'My Submissions'
+                : 'Crew Sign In'}
+            </button>
+          </nav>
+
+          <div className="nav-right">
+            <button
+              type="button"
+              className="btn secondary small nav-portal-btn"
+              onClick={() => setDrawerOpen(true)}
+              id="open-portal-btn"
+            >
+              {isAdmin ? (
+                <>
+                  Review Queue
+                  {pendingCount > 0 && <span className="nav-badge">{pendingCount}</span>}
+                </>
+              ) : user ? (
+                'My Signs'
+              ) : (
+                'Crew Sign In'
+              )}
+            </button>
+            <a className="btn small nav-cta" href="#share-sign">
+              Share a Sign
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main id="home">
+        <section className="hero">
+          <div className="hero-media" aria-hidden="true" />
+          <div className="container">
+            <div className="hero-content">
+              <p className="eyebrow">A community built from love</p>
+              <h1>
+                Remembering Noah.
+                <br />
+                Supporting families.
+                <br />
+                Raising awareness.
+              </h1>
+              <p className="hero-lead">
+                Noah’s Crew honors Noah’s memory, walks alongside families affected by stillbirth,
+                and helps make sure no family ever has to navigate loss feeling alone.
+              </p>
+              <div className="hero-actions">
+                <a className="btn light" href="#story">
+                  Meet Noah
+                </a>
+                <a className="btn ghost-light" href="#share-sign">
+                  Share a Sign of Noah
+                </a>
+              </div>
+            </div>
+          </div>
+          <div className="hero-curve" aria-hidden="true" />
+        </section>
+
+        <section id="mission" className="section">
+          <div className="container split-feature">
+            <div>
+              <div className="kicker">Why Noah’s Crew</div>
+              <h2>Every baby matters. Every family matters.</h2>
+              <p className="lead">
+                Noah’s Crew brings remembrance, family support, and stillbirth awareness together in
+                one caring, steady community.
+              </p>
+              <p className="body-copy">
+                We want bereaved families to find trustworthy, compassionate resources, loved ones
+                to feel comfortable speaking their baby’s name, and Noah’s memory to continue
+                bringing warmth and meaningful change to others.
+              </p>
+              <a className="text-link" href="#involved">
+                Learn how to get involved <span aria-hidden="true">→</span>
+              </a>
+            </div>
+
+            <figure className="emblem-frame">
+              {/* Replace public/images/noah-bear-emblem.jpg with the official Noah Bear logo when ready */}
+              <img
+                src="/images/noah-bear-emblem.jpg"
+                alt="Illustration of a gentle cream teddy bear holding a pale blue heart inside a coastal wreath"
+              />
+              <figcaption>In loving memory of Noah — forever part of our crew.</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section id="signs" className="section section-soft">
+          <div className="container">
+            <div className="section-heading">
+              <div className="kicker">A special connection</div>
+              <h2>Signs of Noah</h2>
+              <p>
+                Whales, teddy bears, cardinals, rainbows, and foxes—five special signs that remind
+                us of Noah and connect our growing community near and far. Select any sign below to
+                filter the live map.
+              </p>
+            </div>
+
+            <div className="grid five">
+              {SIGNS_LIST.map((sign) => {
+                const isSelected = activeFilter === sign.id;
+                return (
+                  <button
+                    key={sign.id}
+                    type="button"
+                    className={`card symbol-card ${isSelected ? 'active' : ''}`}
+                    onClick={() =>
+                      setActiveFilter((prev) => (prev === sign.id ? 'all' : sign.id))
+                    }
+                  >
+                    <div className="symbol" style={{ background: sign.bgTint }}>
+                      <SignIcon type={sign.id} size={50} />
+                    </div>
+                    <h3>{sign.plural}</h3>
+                    <p>{sign.shortDesc}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="spacer-md" />
+
+            <SignsMap
+              sightings={approvedSightings}
+              activeFilter={activeFilter}
+              onFilterChange={setActiveFilter}
+              draftCoords={draftCoords}
+              pickMode={pickMode}
+              onTogglePickMode={setPickMode}
+              onPickLocation={(coords) => {
+                setDraftCoords(coords);
+                const formEl = document.getElementById('share-sign');
+                formEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+            />
+          </div>
+        </section>
+
+        <section id="story" className="section">
+          <div className="container split-feature reverse-mobile">
+            <div>
+              <div className="kicker">Always part of our crew</div>
+              <h2>Meet Noah</h2>
+              <p className="lead">
+                A little boy whose memory continues to inspire love, connection, and a mission to
+                care for other families.
+              </p>
+              <p className="body-copy">
+                Noah was stillborn on December 12, 2024. His life and story are at the heart of who
+                we are and why Noah’s Crew exists. Here we will share Noah’s story in our family’s
+                own words, alongside the memories and photographs we choose to share.
+              </p>
+              <blockquote className="editorial-quote">
+                “Carried for a moment, loved for a lifetime—Noah’s love ripples outward to every
+                family walking this road.”
+              </blockquote>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setStoryModalOpen(true)}
+                id="open-story-btn"
+              >
+                Read Noah’s story
+              </button>
+            </div>
+
+            <figure className="story-art-frame">
+              {/* Replace or pair with family photographs when shared */}
+              <img
+                src="/images/signs-of-noah.jpg"
+                alt="Coastal watercolor illustration showing a red cardinal, rainbow, blue whale, teddy bear, and fox"
+              />
+              <figcaption>
+                The five Signs of Noah—whales, teddy bears, cardinals, rainbows, and foxes.
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section id="support" className="section section-soft">
+          <div className="container">
+            <div className="section-heading">
+              <div className="kicker">You are not alone</div>
+              <h2>Support &amp; Resources</h2>
+              <p>
+                Finding your way after a loss can feel overwhelming. We want to help families and
+                their loved ones find gentle, trustworthy guidance at their own pace.
+              </p>
+            </div>
+
+            <div className="grid three">
+              {SUPPORT_GUIDES.map((guide) => (
+                <article key={guide.id} className="card support-card">
+                  <div className="symbol support-symbol">{guide.symbol}</div>
+                  <h3>{guide.title}</h3>
+                  <p>{guide.summary}</p>
+                  <button
+                    type="button"
+                    className="text-link button-link"
+                    onClick={() => setActiveGuide(guide)}
+                  >
+                    Read gentle guidance <span aria-hidden="true">→</span>
+                  </button>
+                </article>
+              ))}
+            </div>
+
+            <p className="note centered-note">
+              Vetted support organizations, helplines, and local family resources will be reviewed
+              and added here ahead of full public launch.
+            </p>
+          </div>
+        </section>
+
+        <section id="awareness" className="section">
+          <div className="container awareness-layout">
+            <div>
+              <div className="kicker">Breaking the silence</div>
+              <h2>Stillbirth awareness matters.</h2>
+              <p className="lead">
+                Every family deserves compassion, honest information, and a care team that listens
+                closely to their questions.
+              </p>
+              <p className="body-copy">
+                This section shares clear, carefully sourced information about stillbirth,
+                prevention research, and community awareness initiatives. Educational materials and
+                clinical references will be reviewed with trusted medical organizations.
+              </p>
+
+              <div className="awareness-detail-box" aria-live="polite">
+                <div className="kicker">{activeTopic.subtitle}</div>
+                <h3>{activeTopic.title}</h3>
+                <p>{activeTopic.overview}</p>
+                <ul>
+                  {activeTopic.keyPoints.map((pt) => (
+                    <li key={pt}>{pt}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="resource-list" role="tablist" aria-label="Stillbirth awareness topics">
+              {AWARENESS_TOPICS.map((topic) => {
+                const selected = activeTopic.id === topic.id;
+                return (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    className={`resource-btn ${selected ? 'active' : ''}`}
+                    onClick={() => setActiveTopic(topic)}
+                  >
+                    <strong>{topic.title}</strong>
+                    <span>{topic.subtitle}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section id="involved" className="section section-warm">
+          <div className="container">
+            <div className="section-heading">
+              <div className="kicker">Be part of the crew</div>
+              <h2>Help carry Noah’s legacy forward.</h2>
+              <p>
+                Whether you share a moment, lend a hand at a community gathering, or help spark
+                compassionate conversations, there is a place for you in Noah’s Crew.
+              </p>
+            </div>
+
+            <div className="grid three">
+              <article className="card involved-card">
+                <div className="symbol">📣</div>
+                <h3>Spread awareness</h3>
+                <p>
+                  Share Noah’s Crew with friends and family to help make conversations about
+                  stillbirth open, gentle, and visible.
+                </p>
+                <button
+                  type="button"
+                  className="btn secondary small"
+                  onClick={handleShareSite}
+                  style={{ marginTop: '18px' }}
+                >
+                  {copiedShare ? 'Link copied (noahs-crew.org)' : 'Share noahs-crew.org'}
+                </button>
+              </article>
+
+              <article className="card involved-card">
+                <div className="symbol">🤝</div>
+                <h3>Volunteer or partner</h3>
+                <p>
+                  Connect with us about community remembrance projects, hospital care packages,
+                  events, and local partnerships.
+                </p>
+                <a className="text-link" href="#contact">
+                  Reach out to partner <span aria-hidden="true">→</span>
+                </a>
+              </article>
+
+              <article className="card involved-card">
+                <div className="symbol">💙</div>
+                <h3>Support our work</h3>
+                <p>
+                  Donation opportunities and fundraising initiatives are being thoughtfully
+                  prepared as Noah’s Crew grows.
+                </p>
+                <a className="text-link" href="#contact">
+                  Stay in the loop <span aria-hidden="true">→</span>
+                </a>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section id="share-sign" className="section section-soft">
+          <div className="container">
+            <div className="section-heading">
+              <div className="kicker">Share a moment</div>
+              <h2>Have you seen a sign of Noah?</h2>
+              <p>
+                Whether it was a whale, teddy bear, cardinal, rainbow, or fox, we would be honored
+                to hear about the moment and add your approved sighting to our community map.
+              </p>
+            </div>
+
+            <ShareSignForm
+              user={user}
+              draftCoords={draftCoords}
+              onRequestPickOnMap={handleRequestPickOnMap}
+              onClearDraftCoords={() => setDraftCoords(null)}
+            />
+          </div>
+        </section>
+
+        <ContactSection user={user} />
+      </main>
+
+      <footer className="site-footer">
+        <div className="container">
+          <div className="footer-grid">
+            <div>
+              <h3>Noah’s Crew</h3>
+              <p>
+                Remembering Noah. Supporting families. Raising awareness. A community built from
+                love, remembrance, and steady connection.
+              </p>
+              <p className="footer-domain">noahs-crew.org</p>
+            </div>
+
+            <div>
+              <h4>Explore</h4>
+              <a href="#mission">Our Mission</a>
+              <a href="#story">Noah’s Story</a>
+              <a href="#signs">Signs of Noah</a>
+              <a href="#support">Support &amp; Resources</a>
+            </div>
+
+            <div>
+              <h4>Get involved</h4>
+              <a href="#awareness">Stillbirth Awareness</a>
+              <a href="#involved">Volunteer &amp; Partner</a>
+              <a href="#share-sign">Share a Sign</a>
+              <a href="#contact">Contact Us</a>
+            </div>
+          </div>
+
+          <div className="footer-bottom">
+            <span>© {new Date().getFullYear()} Noah’s Crew. All rights reserved.</span>
+            <span>
+              Created with love in memory of Noah • Interactive map powered by Google Maps (subject
+              to{' '}
+              <a
+                href="https://maps.google.com/help/terms_maps/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Google Maps Terms
+              </a>{' '}
+              &amp;{' '}
+              <a
+                href="https://policies.google.com/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Privacy Policy
+              </a>
+              ).
+            </span>
+          </div>
+        </div>
+      </footer>
+
+      <ModerationDrawer
+        open={drawerOpen}
+        user={user}
+        onClose={() => setDrawerOpen(false)}
+      />
+
+      {storyModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Noah's Story"
+          onClick={() => setStoryModalOpen(false)}
+        >
+          <div className="story-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-header">
+              <div>
+                <div className="kicker">December 12, 2024</div>
+                <h3>Remembering Noah</h3>
+              </div>
+              <button
+                type="button"
+                className="icon-close-btn"
+                aria-label="Close Noah's Story"
+                onClick={() => setStoryModalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="story-modal-body">
+              <img
+                src="/images/signs-of-noah.jpg"
+                alt="Five Signs of Noah coastal watercolor illustration"
+                className="story-modal-image"
+              />
+              <p className="lead">
+                Noah was stillborn on December 12, 2024, and he remains deeply loved every single
+                day.
+              </p>
+              <p>
+                Noah’s Crew grew from a simple wish: that Noah’s name would always be spoken with
+                love, that families walking through stillbirth would feel less alone, and that the
+                small reminders around us—a whale, a teddy bear, a red cardinal, a rainbow, or a
+                fox—would keep our community connected across miles.
+              </p>
+              <div className="disclaimer">
+                <strong>Family space ready:</strong> This tribute is prepared for Noah’s full story
+                in his family’s own words and photographs whenever you are ready to add them.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeGuide && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeGuide.title}
+          onClick={() => setActiveGuide(null)}
+        >
+          <div className="story-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-header">
+              <div>
+                <div className="kicker">Support &amp; Resources</div>
+                <h3>
+                  {activeGuide.symbol} {activeGuide.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                className="icon-close-btn"
+                aria-label="Close support guide"
+                onClick={() => setActiveGuide(null)}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="story-modal-body">
+              <p className="lead">{activeGuide.summary}</p>
+              <ul className="guide-list">
+                {activeGuide.details.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <div className="disclaimer">{activeGuide.note}</div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

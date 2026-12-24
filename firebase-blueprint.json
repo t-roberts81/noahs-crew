@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "Sighting": {
+      "title": "Sign of Noah Sighting",
+      "description": "A community-submitted sighting of one of the five Signs of Noah, reviewed by Noah's Crew before appearing publicly on the community map.",
+      "type": "object",
+      "properties": {
+        "signType": {
+          "type": "string",
+          "description": "One of the five Signs of Noah: whale, teddy_bear, cardinal, rainbow, or fox",
+          "maxLength": 20,
+          "pattern": "^(whale|teddy_bear|cardinal|rainbow|fox)$"
+        },
+        "sightingDate": {
+          "type": "string",
+          "description": "Optional YYYY-MM-DD date when the sign was seen",
+          "maxLength": 10,
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$"
+        },
+        "locationLabel": {
+          "type": "string",
+          "description": "Approximate city, state, or country label (never an exact street address)",
+          "maxLength": 120
+        },
+        "lat": {
+          "type": "number",
+          "description": "Approximate latitude on the community map (-90 to 90)"
+        },
+        "lng": {
+          "type": "number",
+          "description": "Approximate longitude on the community map (-180 to 180)"
+        },
+        "story": {
+          "type": "string",
+          "description": "Personal reflection describing the moment and what it meant",
+          "maxLength": 2000
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional public contributor first name or initials",
+          "maxLength": 80
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "description": "Optional client-resized JPEG/WebP base64 data URL of the sighting photo",
+          "maxLength": 350000
+        },
+        "permissionGranted": {
+          "type": "boolean",
+          "description": "Explicit contributor consent for Noah's Crew review and publication"
+        },
+        "status": {
+          "type": "string",
+          "description": "Moderation state: pending, approved, or declined",
+          "maxLength": 16,
+          "pattern": "^(pending|approved|declined)$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the contributor who submitted the sighting",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when submitted"
+        },
+        "reviewedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when reviewed by a Noah's Crew admin"
+        }
+      },
+      "required": [
+        "signType",
+        "sightingDate",
+        "locationLabel",
+        "lat",
+        "lng",
+        "story",
+        "displayName",
+        "photoDataUrl",
+        "permissionGranted",
+        "status",
+        "ownerId",
+        "createdAt"
+      ]
+    },
+    "Inquiry": {
+      "title": "Community Inquiry",
+      "description": "Private message submitted to Noah's Crew regarding family resources, volunteering, partnerships, or general questions.",
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string",
+          "description": "Inquiry category: general, volunteer, partnership, or resources",
+          "maxLength": 20,
+          "pattern": "^(general|volunteer|partnership|resources)$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Sender name",
+          "maxLength": 100
+        },
+        "contactEmail": {
+          "type": "string",
+          "description": "Optional reply email address (private, never shown publicly)",
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "description": "Inquiry message body",
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "description": "Admin review state: new or reviewed",
+          "maxLength": 16,
+          "pattern": "^(new|reviewed)$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the sender",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore server timestamp when sent"
+        }
+      },
+      "required": [
+        "topic",
+        "name",
+        "contactEmail",
+        "message",
+        "status",
+        "ownerId",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/sightings/{sightingId}": {
+      "schema": "Sighting",
+      "description": "Signs of Noah community sightings; publicly readable only when approved, writable by signed-in contributors as pending, moderated by Noah's Crew admins."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": "Inquiry",
+      "description": "Private community contact, volunteer, and partnership messages readable only by the sender and Noah's Crew admins."
+    }
+  }
+}
