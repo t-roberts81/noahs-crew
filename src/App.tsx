@@ -729,53 +729,107 @@ export default function App() {
                 love, remembrance, and steady connection.
               </p>
               <p className="footer-domain">noahs-crew.org</p>
-              <a
-                href="https://www.instagram.com/always_my_noah_bear"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="footer-instagram-icon"
-                aria-label="Instagram"
-                title="Instagram"
-                id="footer-instagram-link"
-              >
-                <svg
-                  viewBox="0 0 48 48"
-                  width="38"
-                  height="38"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-hidden="true"
+              <div className="footer-social-row" aria-label="Instagram pages">
+                <a
+                  href="https://www.instagram.com/noahscrewresearchandsupport/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="footer-ig-item"
+                  aria-label="Noah's Crew Research and Support on Instagram"
+                  id="footer-instagram-crew"
                 >
-                  <defs>
-                    <radialGradient id="ig-grad-1" cx="30%" cy="107%" r="150%">
-                      <stop offset="0%" stopColor="#fdf497" />
-                      <stop offset="5%" stopColor="#fdf497" />
-                      <stop offset="45%" stopColor="#fd5949" />
-                      <stop offset="60%" stopColor="#d6249f" />
-                      <stop offset="90%" stopColor="#285aeb" />
-                    </radialGradient>
-                  </defs>
-                  <rect width="48" height="48" rx="12" fill="url(#ig-grad-1)" />
-                  <rect
-                    x="11"
-                    y="11"
-                    width="26"
-                    height="26"
-                    rx="7.5"
-                    fill="none"
-                    stroke="#ffffff"
-                    strokeWidth="2.8"
-                  />
-                  <circle
-                    cx="24"
-                    cy="24"
-                    r="6.2"
-                    fill="none"
-                    stroke="#ffffff"
-                    strokeWidth="2.8"
-                  />
-                  <circle cx="31.3" cy="16.7" r="1.7" fill="#ffffff" />
-                </svg>
-              </a>
+                  <span className="footer-ig-badge">
+                    <svg
+                      viewBox="0 0 48 48"
+                      width="36"
+                      height="36"
+                      xmlns="http://www.w3.org/2000/svg"
+                      aria-hidden="true"
+                    >
+                      <defs>
+                        <radialGradient id="ig-grad-crew" cx="30%" cy="107%" r="150%">
+                          <stop offset="0%" stopColor="#fdf497" />
+                          <stop offset="5%" stopColor="#fdf497" />
+                          <stop offset="45%" stopColor="#fd5949" />
+                          <stop offset="60%" stopColor="#d6249f" />
+                          <stop offset="90%" stopColor="#285aeb" />
+                        </radialGradient>
+                      </defs>
+                      <rect width="48" height="48" rx="12" fill="url(#ig-grad-crew)" />
+                      <rect
+                        x="11"
+                        y="11"
+                        width="26"
+                        height="26"
+                        rx="7.5"
+                        fill="none"
+                        stroke="#ffffff"
+                        strokeWidth="2.8"
+                      />
+                      <circle
+                        cx="24"
+                        cy="24"
+                        r="6.2"
+                        fill="none"
+                        stroke="#ffffff"
+                        strokeWidth="2.8"
+                      />
+                      <circle cx="31.3" cy="16.7" r="1.7" fill="#ffffff" />
+                    </svg>
+                  </span>
+                  <span className="footer-ig-label">Noah’s Crew</span>
+                </a>
+
+                <a
+                  href="https://www.instagram.com/always_my_noah_bear"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="footer-ig-item"
+                  aria-label="Remembering Noah on Instagram"
+                  id="footer-instagram-noah"
+                >
+                  <span className="footer-ig-badge">
+                    <svg
+                      viewBox="0 0 48 48"
+                      width="36"
+                      height="36"
+                      xmlns="http://www.w3.org/2000/svg"
+                      aria-hidden="true"
+                    >
+                      <defs>
+                        <radialGradient id="ig-grad-noah" cx="30%" cy="107%" r="150%">
+                          <stop offset="0%" stopColor="#fdf497" />
+                          <stop offset="5%" stopColor="#fdf497" />
+                          <stop offset="45%" stopColor="#fd5949" />
+                          <stop offset="60%" stopColor="#d6249f" />
+                          <stop offset="90%" stopColor="#285aeb" />
+                        </radialGradient>
+                      </defs>
+                      <rect width="48" height="48" rx="12" fill="url(#ig-grad-noah)" />
+                      <rect
+                        x="11"
+                        y="11"
+                        width="26"
+                        height="26"
+                        rx="7.5"
+                        fill="none"
+                        stroke="#ffffff"
+                        strokeWidth="2.8"
+                      />
+                      <circle
+                        cx="24"
+                        cy="24"
+                        r="6.2"
+                        fill="none"
+                        stroke="#ffffff"
+                        strokeWidth="2.8"
+                      />
+                      <circle cx="31.3" cy="16.7" r="1.7" fill="#ffffff" />
+                    </svg>
+                  </span>
+                  <span className="footer-ig-label">Remembering Noah</span>
+                </a>
+              </div>
             </div>
 
             <div>
