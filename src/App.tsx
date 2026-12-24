@@ -52,6 +52,32 @@ export default function App() {
     setDrawerOpen(true);
   };
 
+  // Deep links from the weekly news digest email:
+  //   ?review=<newsPostId>  -> open the Crew Portal news editor on that draft
+  //   ?portal=news          -> open the Crew Portal news tab
+  const [reviewPostId, setReviewPostId] = useState<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const review = params.get('review');
+    const portal = params.get('portal');
+    if (review && /^[A-Za-z0-9_-]{1,128}$/.test(review)) {
+      setReviewPostId(review);
+      openPortal('news');
+    } else if (portal === 'news') {
+      openPortal('news');
+    }
+    if (review || portal) {
+      params.delete('review');
+      params.delete('portal');
+      const qs = params.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`
+      );
+    }
+  }, []);
+
   const jumpToContactWithTopic = (topic: InquiryTopic) => {
     setContactPresetTopic(topic);
     setContactPresetNonce((prev) => prev + 1);
@@ -923,6 +949,8 @@ export default function App() {
         open={drawerOpen}
         user={user}
         initialTab={drawerTab}
+        reviewPostId={reviewPostId}
+        onReviewHandled={() => setReviewPostId(null)}
         onClose={() => setDrawerOpen(false)}
       />
 

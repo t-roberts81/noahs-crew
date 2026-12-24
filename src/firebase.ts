@@ -13,13 +13,16 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
-export const ADMIN_EMAIL = 'troberts81@gmail.com';
+// Keep in sync with isAdmin() in firestore.rules.
+export const ADMIN_EMAILS = ['troberts81@gmail.com', 'aghardiman@gmail.com'];
+export const ADMIN_EMAIL = ADMIN_EMAILS[0];
 
 export function isAdminUser(user: User | null | undefined): boolean {
   return Boolean(
     user &&
       user.emailVerified &&
-      user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+      user.email &&
+      ADMIN_EMAILS.includes(user.email.toLowerCase())
   );
 }
 

@@ -41,6 +41,9 @@ interface ModerationDrawerProps {
   open: boolean;
   user: User | null;
   initialTab?: AdminTab;
+  /** News post id to open in the editor (deep link from the weekly digest email). */
+  reviewPostId?: string | null;
+  onReviewHandled?: () => void;
   onClose: () => void;
 }
 
@@ -48,6 +51,8 @@ export function ModerationDrawer({
   open,
   user,
   initialTab = 'map',
+  reviewPostId = null,
+  onReviewHandled,
   onClose,
 }: ModerationDrawerProps) {
   const isAdmin = isAdminUser(user);
@@ -56,6 +61,7 @@ export function ModerationDrawer({
   const [mySightings, setMySightings] = useState<Sighting[]>([]);
   const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
   const [newsPosts, setNewsPosts] = useState<NewsPost[]>([]);
+  const [newsLoaded, setNewsLoaded] = useState(false);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
@@ -93,6 +99,7 @@ export function ModerationDrawer({
       setMySightings([]);
       setBlockedUsers([]);
       setNewsPosts([]);
+      setNewsLoaded(false);
       setInquiries([]);
       return;
     }
@@ -158,6 +165,7 @@ export function ModerationDrawer({
               (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)
           );
           setNewsPosts(rows);
+          setNewsLoaded(true);
         },
         (err) => {
           try {
@@ -251,6 +259,35 @@ export function ModerationDrawer({
       unsubscribers.forEach((fn) => fn());
     };
   }, [open, user, isAdmin]);
+
+  // Deep link from the weekly digest: open the requested draft in the editor.
+  useEffect(() => {
+    if (!open || !reviewPostId || !isAdmin || !newsLoaded) return;
+    setActiveTab('news');
+    const post = newsPosts.find((p) => p.id === reviewPostId);
+    if (post) {
+      setEditingPostId(post.id);
+      setNewsCategory(post.category);
+      setNewsTitle(post.title);
+      setNewsDate(post.eventDate);
+      setNewsLocation(post.eventLocation);
+      setNewsSummary(post.summary);
+      setNewsBody(post.body);
+      setNewsPhotoUrl(post.photoDataUrl);
+      setNewsPhotoCaption(post.photoCaption);
+      setNewsPublished(true);
+      setNewsError(null);
+      setNewsFeedback(
+        post.published
+          ? 'This post is already live. Any changes you save will update it.'
+          : 'Reviewing a draft from the weekly stillbirth news digest. Edit anything below, then click “Save & publish” (or uncheck Publish to keep it as a draft).'
+      );
+    } else {
+      setNewsFeedback(null);
+      setNewsError('That digest draft could not be found. It may have already been deleted.');
+    }
+    onReviewHandled?.();
+  }, [open, reviewPostId, isAdmin, newsLoaded, newsPosts, onReviewHandled]);
 
   if (!open) return null;
 
@@ -474,11 +511,14 @@ export function ModerationDrawer({
     try {
       const batch = writeBatch(db);
       batch.delete(doc(db, 'sightings', item.id));
-      batch.set(doc(db, 'blockedUsers', item.ownerId), {
-        reason: `Removed sighting from ${item.locationLabel}`.slice(0, 200),
-        blockedBy: user.uid,
-        blockedAt: serverTimestamp(),
-      });
+      // Skip if another admin already blocked this account (blockedBy is immutable).
+      if (!blockedUsers.some((b) => b.id === item.ownerId)) {
+        batch.set(doc(db, 'blockedUsers', item.ownerId), {
+          reason: `Removed sighting from ${item.locationLabel}`.slice(0, 200),
+          blockedBy: user.uid,
+          blockedAt: serverTimestamp(),
+        });
+      }
       await batch.commit();
     } catch (err) {
       try {
@@ -1007,7 +1047,9 @@ export function ModerationDrawer({
                             {newsSaving
                               ? 'Saving...'
                               : editingPostId
-                              ? 'Save changes'
+                              ? newsPublished
+                                ? 'Save & publish'
+                                : 'Save as draft'
                               : newsPublished
                               ? 'Publish post'
                               : 'Save draft'}

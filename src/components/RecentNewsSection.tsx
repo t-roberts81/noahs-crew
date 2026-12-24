@@ -37,6 +37,21 @@ function formatNewsDate(dateStr?: string, fallbackMs?: number): string {
   return '';
 }
 
+const URL_PATTERN = /(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])/g;
+
+/** Render plain text with http(s) URLs turned into safe external links. */
+function linkify(text: string): React.ReactNode[] {
+  return text.split(URL_PATTERN).map((part, idx) =>
+    idx % 2 === 1 ? (
+      <a key={idx} href={part} target="_blank" rel="noopener noreferrer nofollow">
+        {part}
+      </a>
+    ) : (
+      part
+    )
+  );
+}
+
 export function RecentNewsSection({
   posts,
   isAdmin,
@@ -320,7 +335,7 @@ export function RecentNewsSection({
               <p className="lead">{activePost.summary}</p>
               <div className="news-modal-content">
                 {activePost.body.split(/\n{2,}/).map((paragraph, idx) => (
-                  <p key={idx}>{paragraph}</p>
+                  <p key={idx}>{linkify(paragraph)}</p>
                 ))}
               </div>
               <p className="note" style={{ marginTop: '20px' }}>
