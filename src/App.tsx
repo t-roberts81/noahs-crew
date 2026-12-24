@@ -733,26 +733,48 @@ export default function App() {
                 href="https://www.instagram.com/always_my_noah_bear"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="footer-social-link"
-                aria-label="Follow Noah's Crew on Instagram (@always_my_noah_bear)"
+                className="footer-instagram-icon"
+                aria-label="Instagram"
+                title="Instagram"
                 id="footer-instagram-link"
               >
                 <svg
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                  viewBox="0 0 48 48"
+                  width="38"
+                  height="38"
+                  xmlns="http://www.w3.org/2000/svg"
                   aria-hidden="true"
                 >
-                  <rect x="2.5" y="2.5" width="19" height="19" rx="5" ry="5" />
-                  <circle cx="12" cy="12" r="4.2" />
-                  <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                  <defs>
+                    <radialGradient id="ig-grad-1" cx="30%" cy="107%" r="150%">
+                      <stop offset="0%" stopColor="#fdf497" />
+                      <stop offset="5%" stopColor="#fdf497" />
+                      <stop offset="45%" stopColor="#fd5949" />
+                      <stop offset="60%" stopColor="#d6249f" />
+                      <stop offset="90%" stopColor="#285aeb" />
+                    </radialGradient>
+                  </defs>
+                  <rect width="48" height="48" rx="12" fill="url(#ig-grad-1)" />
+                  <rect
+                    x="11"
+                    y="11"
+                    width="26"
+                    height="26"
+                    rx="7.5"
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth="2.8"
+                  />
+                  <circle
+                    cx="24"
+                    cy="24"
+                    r="6.2"
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth="2.8"
+                  />
+                  <circle cx="31.3" cy="16.7" r="1.7" fill="#ffffff" />
                 </svg>
-                <span>@always_my_noah_bear</span>
               </a>
             </div>
 
