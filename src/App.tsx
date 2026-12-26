@@ -19,6 +19,7 @@ import {
 } from './types';
 import { SignIcon } from './components/SignIcon';
 import { SignsMap } from './components/SignsMap';
+import { SignsGallery } from './components/SignsGallery';
 import { ShareSignForm } from './components/ShareSignForm';
 import { ModerationDrawer, type AdminTab } from './components/ModerationDrawer';
 import { RecentNewsSection } from './components/RecentNewsSection';
@@ -372,6 +373,8 @@ export default function App() {
               activeFilter={activeFilter}
               onFilterChange={setActiveFilter}
             />
+
+            <SignsGallery sightings={approvedSightings} activeFilter={activeFilter} />
           </div>
         </section>
 
